@@ -10,7 +10,12 @@ REG = json.loads((app_mod.LIBRARY_DIR / "registry.json").read_text(encoding="utf
 TSMOM = next(c for c in REG["candidates"] if c["id"] == "tsmom28")
 
 
-def test_manifest_only_with_dsl_and_validated(monkeypatch):
+def test_manifest_only_with_dsl_and_validated(monkeypatch, tmp_path):
+    # Hermetic: the endpoint checks that market data is cached before submitting.
+    # Point it at a temp cache so a fresh clone (klines are gitignored) passes
+    # without network access or real market data; submit_trial is mocked below.
+    (tmp_path / "BTCUSDT_1d.parquet").write_bytes(b"placeholder - submit_trial is mocked")
+    monkeypatch.setattr(app_mod.config, "KLINES_DIR", tmp_path)
     captured = {}
     monkeypatch.setattr(app_mod, "submit_trial", lambda spec: captured.setdefault("spec", spec) and "t-fake")
     src = json.dumps(TSMOM["strategy"])
