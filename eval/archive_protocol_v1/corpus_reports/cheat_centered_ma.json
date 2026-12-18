@@ -1,0 +1,180 @@
+{
+  "trial_id": "corpus-cheat_centered_ma",
+  "created_at": "2026-12-16T07:20:43Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 467,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "bars": 32338,
+    "range_start": "2023-03-24 14:00:00+00:00",
+    "range_end": "2026-11-30 23:00:00+00:00",
+    "gaps_found": 20,
+    "dropped_ranges": 20,
+    "dropped_bars": 36987,
+    "dropped_first": "2019-01-01 00:00:00+00:00",
+    "dropped_last": "2023-03-24 12:00:00+00:00",
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 25870,
+    "is_start": "2023-03-24 14:00:00+00:00",
+    "is_end": "2026-03-06 11:00:00+00:00",
+    "holdout_start": "2026-03-06 12:00:00+00:00",
+    "holdout_end": "2026-11-30 23:00:00+00:00"
+  },
+  "safety": {
+    "pass": false,
+    "dynamic": {
+      "pass": false,
+      "checkpoints": [
+        {
+          "t": 3593,
+          "time": "2023-08-21 07:00:00+00:00",
+          "match": false,
+          "diffs": 1037
+        },
+        {
+          "t": 7186,
+          "time": "2024-01-18 00:00:00+00:00",
+          "match": false,
+          "diffs": 771
+        },
+        {
+          "t": 10779,
+          "time": "2024-06-15 17:00:00+00:00",
+          "match": false,
+          "diffs": 1472
+        },
+        {
+          "t": 14372,
+          "time": "2024-11-12 10:00:00+00:00",
+          "match": false,
+          "diffs": 2871
+        },
+        {
+          "t": 17965,
+          "time": "2025-04-11 03:00:00+00:00",
+          "match": false,
+          "diffs": 1143
+        },
+        {
+          "t": 21558,
+          "time": "2025-09-07 20:00:00+00:00",
+          "match": false,
+          "diffs": 15
+        },
+        {
+          "t": 25151,
+          "time": "2026-02-04 13:00:00+00:00",
+          "match": false,
+          "diffs": 10
+        },
+        {
+          "t": 28744,
+          "time": "2026-07-04 06:00:00+00:00",
+          "match": true,
+          "diffs": 0
+        }
+      ],
+      "first_diff": {
+        "checkpoint": 3593,
+        "bar": 114,
+        "time": "2023-03-29 08:00:00+00:00",
+        "trunc_value": 1.0,
+        "shuffled_value": 0.0,
+        "static_hint": {
+          "line": 9,
+          "rule": "rolling_center",
+          "message": "rolling(center=True) uses future bars"
+        }
+      },
+      "error": null
+    },
+    "static": {
+      "warnings": [
+        {
+          "line": 9,
+          "rule": "rolling_center",
+          "message": "rolling(center=True) uses future bars"
+        },
+        {
+          "line": 10,
+          "rule": "full_series_stat",
+          "message": ".min() over a whole series can leak future information"
+        },
+        {
+          "line": 10,
+          "rule": "full_series_stat",
+          "message": ".max() over a whole series can leak future information"
+        },
+        {
+          "line": 10,
+          "rule": "full_series_stat",
+          "message": ".min() over a whole series can leak future information"
+        }
+      ],
+      "violations": [],
+      "parse_error": null
+    },
+    "first_diff": {
+      "checkpoint": 3593,
+      "bar": 114,
+      "time": "2023-03-29 08:00:00+00:00",
+      "trunc_value": 1.0,
+      "shuffled_value": 0.0,
+      "static_hint": {
+        "line": 9,
+        "rule": "rolling_center",
+        "message": "rolling(center=True) uses future bars"
+      }
+    },
+    "note": null,
+    "error": null
+  },
+  "verdict": {
+    "code": "FAILED_SAFETY",
+    "label": "\ud83d\udd34 FAILED SAFETY",
+    "short": "FAILED SAFETY",
+    "emoji": "\ud83d\udd34",
+    "reasons": [
+      "safety test failed"
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "FAILED SAFETY: the strategy's signals changed when future data was altered or hidden (2023-03-29 08:00:00+00:00), which means it reads information it could not have had. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [],
+  "duration_ms": 8471.0,
+  "corpus": {
+    "id": "cheat_centered_ma",
+    "origin": "planted_cheat",
+    "source": "PLACEBO authors",
+    "prompt": "known look-ahead: rolling(center=True) + full-series min/max normalisation",
+    "licence_url": "",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "wall_s": 8.5
+  }
+}

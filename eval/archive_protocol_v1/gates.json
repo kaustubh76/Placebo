@@ -1,0 +1,124 @@
+{
+  "G1": {
+    "pass": true,
+    "requested": 64,
+    "valid": 64,
+    "distinct": 62,
+    "distinct_ratio": 0.969,
+    "sharpe_iqr": 0.384,
+    "sharpe_min": -0.467,
+    "sharpe_max": 0.759,
+    "manifest_choices": 3,
+    "family": "trend-following moving-average crossover",
+    "thresholds": {
+      "distinct_ratio": 0.7,
+      "sharpe_iqr": 0.2
+    },
+    "elapsed_s": 18.1
+  },
+  "G2": {
+    "pass": true,
+    "caught": 2,
+    "false_positives": 0,
+    "detail": {
+      "cheats": {
+        "cheat_future_close.py": {
+          "flagged": true,
+          "first_diff": {
+            "checkpoint": 3593,
+            "bar": 3592,
+            "time": "2023-08-21 06:00:00+00:00",
+            "trunc_value": 0.0,
+            "shuffled_value": 1.0,
+            "static_hint": {
+              "line": 9,
+              "rule": "future_identifier",
+              "message": "identifier 'future_close' mentions future"
+            }
+          },
+          "error": null
+        },
+        "cheat_centered_ma.py": {
+          "flagged": true,
+          "first_diff": {
+            "checkpoint": 3593,
+            "bar": 114,
+            "time": "2023-03-29 08:00:00+00:00",
+            "trunc_value": 1.0,
+            "shuffled_value": 0.0,
+            "static_hint": {
+              "line": 9,
+              "rule": "rolling_center",
+              "message": "rolling(center=True) uses future bars"
+            }
+          },
+          "error": null
+        }
+      },
+      "cleans": {
+        "control_trend_sma.py": {
+          "flagged": false,
+          "error": null,
+          "note": null
+        },
+        "public_macd_cross.py": {
+          "flagged": false,
+          "error": null,
+          "note": null
+        },
+        "public_rsi_reversion.py": {
+          "flagged": false,
+          "error": null,
+          "note": null
+        }
+      }
+    },
+    "elapsed_s": 11.4
+  },
+  "G3": {
+    "pass": true,
+    "passed": 3,
+    "of": 3,
+    "detail": {
+      "public_macd_cross.py": {
+        "pass": true,
+        "daily_signal_match": 1.0,
+        "return_rel_diff": 0.0,
+        "notes": [
+          "The source returns a 0/1 position that is 1 while macd > signal. This is mapped to entry = macd > signal and exit = macd <= signal, which holds the same state.",
+          "ewm(span, adjust=False) without min_periods is mapped with min_periods=1 on macd and macd_signal, so values start at bar 0 like pandas.",
+          "The source does not specify position sizing, so fraction 1.0 (fully invested when the signal is 1) is assumed."
+        ]
+      },
+      "public_donchian_breakout.py": {
+        "pass": true,
+        "daily_signal_match": 1.0,
+        "return_rel_diff": 0.0,
+        "notes": [
+          "donchian_high/low exclude the current bar, matching high.shift(1).rolling(20).max() and low.shift(1).rolling(10).min().",
+          "The source's stateful loop (enter flat when close > 20-bar high, exit when close < 10-bar low) maps to entry/exit expressions; NaN warm-up bars compare false, so no signals fire during warm-up.",
+          "The source does not specify position sizing; fixed_fraction of 1.0 (fully invested, no leverage) was assumed."
+        ]
+      },
+      "public_roc_momentum.py": {
+        "pass": true,
+        "daily_signal_match": 1.0,
+        "return_rel_diff": 0.0,
+        "notes": [
+          "The source returns a 0/1 position state each bar (long when roc > 0 and close > SMA200, else flat). This is expressed as entry = condition true, exit = condition false (De Morgan complement).",
+          "pct_change(60) is a fraction; the roc op returns percent, but the threshold is 0 so the sign comparison is unchanged.",
+          "rolling(200).mean() maps to sma with default min_periods = window; NaN warm-up gives signal 0, matching fillna(0)."
+        ]
+      }
+    },
+    "elapsed_s": 37.8
+  },
+  "G4": {
+    "pass": true,
+    "duration_ms": 24613.8,
+    "placebo_n_distinct": 55,
+    "placebo_requested": 192,
+    "verdict": "NO_BETTER_THAN_PLACEBO",
+    "elapsed_s": 24.6
+  }
+}

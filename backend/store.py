@@ -1,0 +1,417 @@
+"""SQLite store: trials, SSE events, run logs, daily token usage."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from backend import config
+
+_lock = threading.Lock()
+
+
+def _conn() -> sqlite3.Connection:
+    config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(config.DB_PATH, timeout=30, check_same_thread=False)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA synchronous=NORMAL")
+    return c
+
+
+def init_db() -> None:
+    with _lock:
+        c = _conn()
+        try:
+            c.executescript("""
+            CREATE TABLE IF NOT EXISTS trials (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                source TEXT NOT NULL,
+                format TEXT NOT NULL,
+                asset TEXT NOT NULL,
+                timeframe TEXT NOT NULL,
+                fee_bps REAL NOT NULL,
+                slippage_bps REAL NOT NULL,
+                public INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'queued',
+                verdict TEXT,
+                rank INTEGER,
+                of INTEGER,
+                report_json TEXT,
+                duration_ms REAL
+            );
+            CREATE TABLE IF NOT EXISTS events (
+                trial_id TEXT NOT NULL,
+                seq INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                ts REAL NOT NULL,
+                PRIMARY KEY (trial_id, seq)
+            );
+            CREATE TABLE IF NOT EXISTS run_log (
+                trial_id TEXT NOT NULL,
+                phase TEXT,
+                role TEXT,
+                model TEXT,
+                served_model TEXT,
+                status TEXT,
+                prompt_tokens INTEGER,
+                output_tokens INTEGER,
+                cached_tokens INTEGER,
+                ttft_ms REAL,
+                total_ms REAL,
+                cost_usd REAL,
+                reroutes INTEGER,
+                error TEXT
+            );
+            CREATE TABLE IF NOT EXISTS daily_usage (
+                day TEXT PRIMARY KEY,
+                output_tokens INTEGER NOT NULL DEFAULT 0,
+                trials INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS lineages (
+                id TEXT PRIMARY KEY,
+                root_trial_id TEXT NOT NULL,
+                tries INTEGER NOT NULL DEFAULT 0,
+                holdout_looks INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS jobs (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                trial_id TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'queued',
+                result_json TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            """)
+            cols = {r["name"] for r in c.execute("PRAGMA table_info(trials)").fetchall()}
+            if "parent_id" not in cols:
+                c.execute("ALTER TABLE trials ADD COLUMN parent_id TEXT")
+            if "lineage_id" not in cols:
+                c.execute("ALTER TABLE trials ADD COLUMN lineage_id TEXT")
+            c.commit()
+        finally:
+            c.close()
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+# ----------------------------------------------------------------------------- lineage ledger
+def ensure_lineage(lineage_id: str, root_trial_id: str) -> None:
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("INSERT OR IGNORE INTO lineages (id, root_trial_id, tries, holdout_looks, "
+                      "created_at, updated_at) VALUES (?,?,0,0,?,?)",
+                      (lineage_id, root_trial_id, _now(), _now()))
+            c.commit()
+        finally:
+            c.close()
+
+
+def get_lineage(lineage_id: str) -> dict | None:
+    with _lock:
+        c = _conn()
+        try:
+            row = c.execute("SELECT * FROM lineages WHERE id=?", (lineage_id,)).fetchone()
+            return dict(row) if row else None
+        finally:
+            c.close()
+
+
+def bump_lineage(lineage_id: str, tries: int = 0, holdout_looks: int = 0) -> dict | None:
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("UPDATE lineages SET tries = tries + ?, holdout_looks = holdout_looks + ?, "
+                      "updated_at = ? WHERE id = ?", (int(tries), int(holdout_looks), _now(), lineage_id))
+            c.commit()
+            row = c.execute("SELECT * FROM lineages WHERE id=?", (lineage_id,)).fetchone()
+            return dict(row) if row else None
+        finally:
+            c.close()
+
+
+def lineage_trials(lineage_id: str) -> list[dict]:
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute("SELECT id, parent_id, created_at, verdict, status FROM trials "
+                             "WHERE lineage_id=? ORDER BY created_at", (lineage_id,)).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            c.close()
+
+
+# ----------------------------------------------------------------------------- jobs (Doctor etc.)
+def create_job(job_id: str, kind: str, trial_id: str) -> None:
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("INSERT INTO jobs (id, kind, trial_id, status, created_at, updated_at) "
+                      "VALUES (?,?,?,?,?,?)", (job_id, kind, trial_id, "running", _now(), _now()))
+            c.commit()
+        finally:
+            c.close()
+
+
+def finish_job(job_id: str, result: dict, status: str = "done") -> None:
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("UPDATE jobs SET status=?, result_json=?, updated_at=? WHERE id=?",
+                      (status, json.dumps(result, default=str), _now(), job_id))
+            c.commit()
+        finally:
+            c.close()
+
+
+def get_job(job_id: str) -> dict | None:
+    with _lock:
+        c = _conn()
+        try:
+            row = c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["result"] = json.loads(d["result_json"]) if d.get("result_json") else None
+            return d
+        finally:
+            c.close()
+
+
+def list_jobs(trial_id: str, kind: str | None = None) -> list[dict]:
+    with _lock:
+        c = _conn()
+        try:
+            if kind:
+                rows = c.execute("SELECT id, kind, status, created_at FROM jobs WHERE trial_id=? AND kind=? "
+                                 "ORDER BY created_at DESC", (trial_id, kind)).fetchall()
+            else:
+                rows = c.execute("SELECT id, kind, status, created_at FROM jobs WHERE trial_id=? "
+                                 "ORDER BY created_at DESC", (trial_id,)).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            c.close()
+
+
+def create_trial(trial_id: str, spec: dict) -> None:
+    with _lock:
+        c = _conn()
+        try:
+            c.execute(
+                "INSERT INTO trials (id, created_at, source, format, asset, timeframe, fee_bps, "
+                "slippage_bps, public, status, parent_id, lineage_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (trial_id, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), spec["source"],
+                 spec.get("format", "auto"), spec["asset"], spec["timeframe"],
+                 float(spec.get("fee_bps", config.DEFAULT_FEE_BPS)),
+                 float(spec.get("slippage_bps", config.DEFAULT_SLIPPAGE_BPS)),
+                 int(bool(spec.get("public", False))), "queued",
+                 spec.get("parent_trial_id"), (spec.get("lineage") or {}).get("id") or trial_id))
+            c.execute("INSERT OR IGNORE INTO daily_usage (day, output_tokens, trials) VALUES (?,0,0)",
+                      (time.strftime("%Y-%m-%d", time.gmtime()),))
+            c.execute("UPDATE daily_usage SET trials = trials + 1 WHERE day = ?",
+                      (time.strftime("%Y-%m-%d", time.gmtime()),))
+            c.commit()
+        finally:
+            c.close()
+
+
+def get_trial(trial_id: str) -> dict | None:
+    with _lock:
+        c = _conn()
+        try:
+            row = c.execute("SELECT * FROM trials WHERE id = ?", (trial_id,)).fetchone()
+            if not row:
+                return None
+            d = dict(row)
+            d["report"] = json.loads(d["report_json"]) if d.get("report_json") else None
+            return d
+        finally:
+            c.close()
+
+
+def set_status(trial_id: str, status: str) -> None:
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("UPDATE trials SET status = ? WHERE id = ?", (status, trial_id))
+            c.commit()
+        finally:
+            c.close()
+
+
+def finish_trial(trial_id: str, report: dict, status: str = "done") -> None:
+    v = report.get("verdict") or {}
+    st = report.get("stats") or {}
+    with _lock:
+        c = _conn()
+        try:
+            c.execute(
+                "UPDATE trials SET status=?, verdict=?, rank=?, of=?, report_json=?, duration_ms=? "
+                "WHERE id=?",
+                (status, v.get("code"), st.get("placebo_rank"), st.get("of"),
+                 json.dumps(report, default=str), report.get("duration_ms"), trial_id))
+            for rec in report.get("run_log") or []:
+                c.execute(
+                    "INSERT INTO run_log (trial_id, phase, role, model, served_model, status, "
+                    "prompt_tokens, output_tokens, cached_tokens, ttft_ms, total_ms, cost_usd, "
+                    "reroutes, error) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (trial_id, rec.get("phase"), rec.get("role"), rec.get("model"),
+                     rec.get("served_model"), str(rec.get("status")), rec.get("prompt_tokens"),
+                     rec.get("output_tokens"), rec.get("cached_tokens"), rec.get("ttft_ms"),
+                     rec.get("total_ms"), rec.get("cost_usd"), rec.get("reroutes"), rec.get("error")))
+            day = time.strftime("%Y-%m-%d", time.gmtime())
+            out_tok = sum(int(r.get("output_tokens") or 0) for r in (report.get("run_log") or []))
+            c.execute("UPDATE daily_usage SET output_tokens = output_tokens + ? WHERE day = ?",
+                      (out_tok, day))
+            c.commit()
+        finally:
+            c.close()
+
+
+def update_report(trial_id: str, report: dict) -> None:
+    """Rewrite a stored report and its verdict column (re-applying the deterministic verdict layer)."""
+    code = (report.get("verdict") or {}).get("code")
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("UPDATE trials SET report_json=?, verdict=COALESCE(?, verdict) WHERE id=?",
+                      (json.dumps(report, default=str), code, trial_id))
+            c.commit()
+        finally:
+            c.close()
+
+
+def add_event(trial_id: str, type_: str, payload: dict) -> int:
+    with _lock:
+        c = _conn()
+        try:
+            row = c.execute("SELECT COALESCE(MAX(seq),0) AS m FROM events WHERE trial_id=?",
+                            (trial_id,)).fetchone()
+            seq = int(row["m"]) + 1
+            c.execute("INSERT INTO events (trial_id, seq, type, payload, ts) VALUES (?,?,?,?,?)",
+                      (trial_id, seq, type_, json.dumps(payload, default=str), time.time()))
+            c.commit()
+            return seq
+        finally:
+            c.close()
+
+
+def get_events(trial_id: str, after_seq: int = 0) -> list[dict]:
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute(
+                "SELECT seq, type, payload, ts FROM events WHERE trial_id=? AND seq>? ORDER BY seq",
+                (trial_id, after_seq)).fetchall()
+            return [{"seq": r["seq"], "type": r["type"], "payload": json.loads(r["payload"]),
+                     "ts": r["ts"]} for r in rows]
+        finally:
+            c.close()
+
+
+def add_daily_tokens(output_tokens: int) -> None:
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("INSERT OR IGNORE INTO daily_usage (day, output_tokens, trials) VALUES (?,0,0)", (day,))
+            c.execute("UPDATE daily_usage SET output_tokens = output_tokens + ? WHERE day = ?",
+                      (int(output_tokens), day))
+            c.commit()
+        finally:
+            c.close()
+
+
+def daily_output_tokens(day: str | None = None) -> int:
+    day = day or time.strftime("%Y-%m-%d", time.gmtime())
+    with _lock:
+        c = _conn()
+        try:
+            row = c.execute("SELECT output_tokens FROM daily_usage WHERE day=?", (day,)).fetchone()
+            return int(row["output_tokens"]) if row else 0
+        finally:
+            c.close()
+
+
+def mark_orphans_failed() -> int:
+    with _lock:
+        c = _conn()
+        try:
+            cur = c.execute("UPDATE trials SET status='failed' WHERE status IN ('queued','running')")
+            c.commit()
+            return cur.rowcount
+        finally:
+            c.close()
+
+
+def list_trials(limit: int = 50) -> list[dict]:
+    """Most recent trials, newest first, with a short source preview."""
+    limit = max(1, min(int(limit), 200))
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute(
+                "SELECT id, created_at, asset, timeframe, format, status, verdict, rank, of, "
+                "duration_ms, public, source FROM trials ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,)).fetchall()
+        finally:
+            c.close()
+    out = []
+    for r in rows:
+        src = (r["source"] or "").strip().splitlines()
+        preview = (src[0] if src else "")[:90]
+        v = r["verdict"] or ""
+        out.append({
+            "id": r["id"], "created_at": r["created_at"], "asset": r["asset"],
+            "timeframe": r["timeframe"], "format": r["format"], "status": r["status"],
+            "verdict": v or None, "verdict_label": v.replace("_", " ").title() if v else None,
+            "rank": r["rank"], "of": r["of"], "duration_ms": r["duration_ms"],
+            "public": bool(r["public"]), "preview": preview,
+        })
+    return out
+
+
+def scoreboard() -> dict:
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute(
+                "SELECT id, created_at, asset, timeframe, format, verdict, rank, of, duration_ms, "
+                "report_json FROM trials WHERE public=1 AND status='done' ORDER BY created_at DESC"
+            ).fetchall()
+        finally:
+            c.close()
+    items = []
+    totals = {"trials": 0, "approved": 0, "failed_safety": 0, "no_better_than_placebo": 0,
+              "untrialable": 0}
+    for r in rows:
+        rep = json.loads(r["report_json"]) if r["report_json"] else {}
+        v = r["verdict"] or (rep.get("verdict") or {}).get("code") or "UNTRIALABLE"
+        items.append({
+            "id": r["id"], "created_at": r["created_at"], "asset": r["asset"],
+            "timeframe": r["timeframe"], "format": r["format"], "verdict": v,
+            "verdict_label": (rep.get("verdict") or {}).get("label", v),
+            "rank": r["rank"], "of": r["of"], "duration_ms": r["duration_ms"],
+            "family": ((rep.get("translation") or {}).get("family")),
+            "is_sharpe": (rep.get("stats") or {}).get("candidate_is_sharpe"),
+            "diagnosis": (rep.get("diagnosis") or (rep.get("verdict") or {}).get("diagnosis") or {}).get("title"),
+            "diagnosis_code": (rep.get("diagnosis") or (rep.get("verdict") or {}).get("diagnosis") or {}).get("code"),
+            "protocol": (rep.get("verdict") or {}).get("protocol", 1),
+        })
+        totals["trials"] += 1
+        key = {"APPROVED": "approved", "FAILED_SAFETY": "failed_safety",
+               "NO_BETTER_THAN_PLACEBO": "no_better_than_placebo",
+               "UNTRIALABLE": "untrialable"}.get(v)
+        if key:
+            totals[key] += 1
+    return {"totals": totals, "trials": items}

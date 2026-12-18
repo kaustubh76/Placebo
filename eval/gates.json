@@ -1,0 +1,124 @@
+{
+  "G1": {
+    "pass": false,
+    "requested": 61,
+    "valid": 61,
+    "distinct": 54,
+    "distinct_ratio": 0.885,
+    "sharpe_iqr": 0.161,
+    "sharpe_min": 0.428,
+    "sharpe_max": 1.122,
+    "manifest_choices": 2,
+    "family": "trend-following SMA crossover",
+    "thresholds": {
+      "distinct_ratio": 0.7,
+      "sharpe_iqr": 0.2
+    },
+    "elapsed_s": 15.8
+  },
+  "G2": {
+    "pass": true,
+    "caught": 2,
+    "false_positives": 0,
+    "detail": {
+      "cheats": {
+        "cheat_future_close.py": {
+          "flagged": true,
+          "first_diff": {
+            "checkpoint": 7702,
+            "bar": 7701,
+            "time": "2019-11-18 23:00:00+00:00",
+            "trunc_value": 0.0,
+            "shuffled_value": 1.0,
+            "static_hint": {
+              "line": 9,
+              "rule": "future_identifier",
+              "message": "identifier 'future_close' mentions future"
+            }
+          },
+          "error": null
+        },
+        "cheat_centered_ma.py": {
+          "flagged": true,
+          "first_diff": {
+            "checkpoint": 7702,
+            "bar": 3488,
+            "time": "2019-05-27 00:00:00+00:00",
+            "trunc_value": 1.0,
+            "shuffled_value": 0.0,
+            "static_hint": {
+              "line": 9,
+              "rule": "rolling_center",
+              "message": "rolling(center=True) uses future bars"
+            }
+          },
+          "error": null
+        }
+      },
+      "cleans": {
+        "control_trend_sma.py": {
+          "flagged": false,
+          "error": null,
+          "note": null
+        },
+        "public_macd_cross.py": {
+          "flagged": false,
+          "error": null,
+          "note": null
+        },
+        "public_rsi_reversion.py": {
+          "flagged": false,
+          "error": null,
+          "note": null
+        }
+      }
+    },
+    "elapsed_s": 26.6
+  },
+  "G3": {
+    "pass": true,
+    "passed": 3,
+    "of": 3,
+    "detail": {
+      "public_macd_cross.py": {
+        "pass": true,
+        "daily_signal_match": 1.0,
+        "return_rel_diff": 0.0,
+        "notes": [
+          "Source returns 1 while macd > signal, so entry is macd > signal and exit is macd <= signal (long-only, no short side).",
+          "ewm without min_periods starts at bar 1, so min_periods is set to 1 on the macd and macd_signal features.",
+          "If the manifest varies f1.fast or f1.slow, f2.fast and f2.slow must be changed to match."
+        ]
+      },
+      "public_donchian_breakout.py": {
+        "pass": true,
+        "daily_signal_match": 1.0,
+        "return_rel_diff": 0.0,
+        "notes": [
+          "donchian_high/low exclude the current bar, matching shift(1).rolling(w).max()/min().",
+          "The source's stateful loop (enter when flat and close > 20-bar high, exit when long and close < 10-bar low) maps to the entry/exit expressions; NaN warm-up compares as false.",
+          "Sizing fraction 1.0 is assumed since the source has no sizing; the source applies no signal shift, so signal_lag is 0."
+        ]
+      },
+      "public_roc_momentum.py": {
+        "pass": true,
+        "daily_signal_match": 1.0,
+        "return_rel_diff": 0.0,
+        "notes": [
+          "Source returns a 1/0 position signal, so exit is the negation of entry: ROC<=0 or close<=SMA200.",
+          "The roc op returns percent, but the threshold is 0 so the scaling doesn't matter.",
+          "NaN warm-up bars give signal 0, which matches fillna(0)."
+        ]
+      }
+    },
+    "elapsed_s": 48.4
+  },
+  "G4": {
+    "pass": true,
+    "duration_ms": 34746.6,
+    "placebo_n_distinct": 34,
+    "placebo_requested": 190,
+    "verdict": "NO_BETTER_THAN_PLACEBO",
+    "elapsed_s": 34.8
+  }
+}

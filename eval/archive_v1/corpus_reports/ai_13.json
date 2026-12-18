@@ -1,0 +1,95 @@
+{
+  "trial_id": "corpus-ai_13",
+  "created_at": "2026-12-16T06:32:35Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "SOLUSDT",
+    "timeframe": "1d",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 1762,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "SOLUSDT",
+    "timeframe": "1d",
+    "bars": 2303,
+    "range_start": "2020-08-11 00:00:00+00:00",
+    "range_end": "2026-11-30 00:00:00+00:00",
+    "gaps_found": 0,
+    "dropped_ranges": 0,
+    "dropped_bars": 0,
+    "dropped_first": null,
+    "dropped_last": null,
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 1842,
+    "is_start": "2020-08-11 00:00:00+00:00",
+    "is_end": "2025-08-26 00:00:00+00:00",
+    "holdout_start": "2025-08-27 00:00:00+00:00",
+    "holdout_end": "2026-11-30 00:00:00+00:00"
+  },
+  "untrialable_reason": "The exit uses a trailing ATR stop: it exits when close < (highest close since entry) - 3.0 * ATR(14). The language has no running-peak-since-entry state and no arithmetic on operands (such as peak - 3*atr). Its only stop is stop_loss_pct, a fixed percentage check while long, which is not equivalent to a volatility-scaled trailing stop. Replacing it with a fixed stop or a different exit would change the strategy, and partial translation is not allowed. Separately, the source's ATR is a simple rolling mean of true range, which may not match the language's atr op.",
+  "translation": {
+    "notes": [
+      "The entry logic maps cleanly: EMA(20) > EMA(100), ROC(60) > 0, ROC(20) > 0, and close > donchian_high(30).",
+      "The trend-loss exit (EMA20 <= EMA100) is also expressible.",
+      "Only the peak-based trailing ATR stop (3.0 x ATR(14)) cannot be expressed, so the whole strategy is marked unsupported."
+    ]
+  },
+  "verdict": {
+    "code": "UNTRIALABLE",
+    "label": "\u26aa UNTRIALABLE",
+    "short": "UNTRIALABLE",
+    "emoji": "\u26aa",
+    "reasons": [
+      "untrialable: The exit uses a trailing ATR stop: it exits when close < (highest close since entry) - 3.0 * ATR(14). The language has no running-peak-since-entry state and no arithmetic on operands (such as peak - 3*atr). Its only stop is stop_loss_pct, a fixed percentage check while long, which is not equivalent to a volatility-scaled trailing stop. Replacing it with a fixed stop or a different exit would change the strategy, and partial translation is not allowed. Separately, the source's ATR is a simple rolling mean of true range, which may not match the language's atr op."
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "UNTRIALABLE: The exit uses a trailing ATR stop: it exits when close < (highest close since entry) - 3.0 * ATR(14). The language has no running-peak-since-entry state and no arithmetic on operands (such as peak - 3*atr). Its only stop is stop_loss_pct, a fixed percentage check while long, which is not equivalent to a volatility-scaled trailing stop. Replacing it with a fixed stop or a different exit would change the strategy, and partial translation is not allowed. Separately, the source's ATR is a simple rolling mean of true range, which may not match the language's atr op.. No verdict was given because a faithful, safe trial could not be constructed. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [
+    {
+      "phase": "translate",
+      "role": "claude",
+      "model": "claude-cli",
+      "served_model": "claude-cli",
+      "status": 200,
+      "prompt_tokens": 2,
+      "output_tokens": 614,
+      "cached_tokens": 0,
+      "ttft_ms": null,
+      "total_ms": 6696.38,
+      "cost_usd": 0.0170959,
+      "reroutes": 0,
+      "error": null
+    }
+  ],
+  "duration_ms": 6753.7,
+  "corpus": {
+    "id": "ai_13",
+    "origin": "ai-written",
+    "source": "claude-sonnet via Claude Code CLI",
+    "prompt": "Write a momentum trading strategy for SOLUSDT on the daily timeframe in Python using pandas. Define generate_signals(df) -> pd.Series of 0/1 values aligned to df.index, where df has columns open, high, low, close, volume and a UTC DatetimeIndex. Return only Python code.",
+    "licence_url": "generated for this evaluation",
+    "asset": "SOLUSDT",
+    "timeframe": "1d",
+    "wall_s": 6.8
+  }
+}

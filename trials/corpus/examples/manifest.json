@@ -1,0 +1,42 @@
+[
+  {
+    "id": "momentum-clean",
+    "title": "SMA cross + RSI filter",
+    "format": "python",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "description": "Clean, causal Python strategy: fast SMA over slow SMA with an RSI cap.",
+    "hint": "Causal by construction. Should pass fidelity and safety, then face the placebo group.",
+    "file": "clean_momentum.py"
+  },
+  {
+    "id": "lookahead-fill",
+    "title": "Same-bar fill cheat",
+    "format": "python",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "description": "Planted cheat: clean signals, but returns are booked on the signal bar.",
+    "hint": "The fill-timing check should catch this before statistics are even computed.",
+    "file": "lookahead_fill.py"
+  },
+  {
+    "id": "trend-english",
+    "title": "Trend rule, plain English",
+    "format": "english",
+    "asset": "BTCUSDT",
+    "timeframe": "4h",
+    "description": "A written-out trend rule, translated to the strategy language by Claude.",
+    "hint": "No executable original: fidelity is reported as not verifiable.",
+    "file": "trend_english.txt"
+  },
+  {
+    "id": "pine-cross",
+    "title": "Pine Script SMA cross",
+    "format": "pine",
+    "asset": "ETHUSDT",
+    "timeframe": "4h",
+    "description": "TradingView-style Pine Script v5 crossover strategy.",
+    "hint": "Pine is translated, not executed: the verdict carries the fidelity flag.",
+    "file": "sma_cross.pine"
+  }
+]

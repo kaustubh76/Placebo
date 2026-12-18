@@ -1,0 +1,95 @@
+{
+  "trial_id": "corpus-ai_12",
+  "created_at": "2026-12-16T06:32:29Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "ETHUSDT",
+    "timeframe": "4h",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 2224,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "ETHUSDT",
+    "timeframe": "4h",
+    "bars": 14858,
+    "range_start": "2020-02-19 16:00:00+00:00",
+    "range_end": "2026-11-30 20:00:00+00:00",
+    "gaps_found": 4,
+    "dropped_ranges": 4,
+    "dropped_bars": 2483,
+    "dropped_first": "2019-01-01 00:00:00+00:00",
+    "dropped_last": "2020-02-19 08:00:00+00:00",
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 11886,
+    "is_start": "2020-02-19 16:00:00+00:00",
+    "is_end": "2025-07-23 12:00:00+00:00",
+    "holdout_start": "2025-07-23 16:00:00+00:00",
+    "holdout_end": "2026-11-30 20:00:00+00:00"
+  },
+  "untrialable_reason": "The entry depends on two filters the language cannot express. (1) The volatility filter compares ATR/close with its own rolling 200-bar 95th percentile (rolling quantile, with min_periods=50). The language has no quantile operator, no division or ratio of features, and no way to apply a rolling op to a derived feature. (2) The trend filter is ma_long.diff(10)/ma_long > -0.03, a relative slope of a 100-bar SMA. It needs arithmetic (a ratio or a scaled comparison) on a feature, and roc only accepts price columns as src, not a feature id. Dropping or approximating either filter would change the strategy's behaviour, and partial translation is not allowed.",
+  "translation": {
+    "notes": [
+      "The z-score < -2.0 (20 bars), RSI(14) < 35, exit z > -0.2 or RSI > 55, 6% stop-loss and 18-bar max hold all map to the language.",
+      "The ATR-percentile volatility filter and the SMA100 slope filter do not map, so the whole strategy is marked unsupported.",
+      "The source's RSI uses Wilder smoothing with a fillna(50) warm-up. This could differ slightly from the built-in rsi op even if the rest were expressible."
+    ]
+  },
+  "verdict": {
+    "code": "UNTRIALABLE",
+    "label": "\u26aa UNTRIALABLE",
+    "short": "UNTRIALABLE",
+    "emoji": "\u26aa",
+    "reasons": [
+      "untrialable: The entry depends on two filters the language cannot express. (1) The volatility filter compares ATR/close with its own rolling 200-bar 95th percentile (rolling quantile, with min_periods=50). The language has no quantile operator, no division or ratio of features, and no way to apply a rolling op to a derived feature. (2) The trend filter is ma_long.diff(10)/ma_long > -0.03, a relative slope of a 100-bar SMA. It needs arithmetic (a ratio or a scaled comparison) on a feature, and roc only accepts price columns as src, not a feature id. Dropping or approximating either filter would change the strategy's behaviour, and partial translation is not allowed."
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "UNTRIALABLE: The entry depends on two filters the language cannot express. (1) The volatility filter compares ATR/close with its own rolling 200-bar 95th percentile (rolling quantile, with min_periods=50). The language has no quantile operator, no division or ratio of features, and no way to apply a rolling op to a derived feature. (2) The trend filter is ma_long.diff(10)/ma_long > -0.03, a relative slope of a 100-bar SMA. It needs arithmetic (a ratio or a scaled comparison) on a feature, and roc only accepts price columns as src, not a feature id. Dropping or approximating either filter would change the strategy's behaviour, and partial translation is not allowed.. No verdict was given because a faithful, safe trial could not be constructed. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [
+    {
+      "phase": "translate",
+      "role": "claude",
+      "model": "claude-cli",
+      "served_model": "claude-cli",
+      "status": 200,
+      "prompt_tokens": 2,
+      "output_tokens": 1126,
+      "cached_tokens": 0,
+      "ttft_ms": null,
+      "total_ms": 10636.81,
+      "cost_usd": 0.0238939,
+      "reroutes": 0,
+      "error": null
+    }
+  ],
+  "duration_ms": 10649.3,
+  "corpus": {
+    "id": "ai_12",
+    "origin": "ai-written",
+    "source": "claude-sonnet via Claude Code CLI",
+    "prompt": "Write a mean-reversion trading strategy for ETHUSDT on the 4-hour timeframe in Python using pandas. Define generate_signals(df) -> pd.Series of 0/1 values aligned to df.index, where df has columns open, high, low, close, volume and a UTC DatetimeIndex. Return only Python code.",
+    "licence_url": "generated for this evaluation",
+    "asset": "ETHUSDT",
+    "timeframe": "4h",
+    "wall_s": 10.6
+  }
+}

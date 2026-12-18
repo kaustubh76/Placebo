@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://placebo.local/dsl/schema.json",
+  "title": "PLACEBO strategy language v1 (extended)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "asset", "timeframe", "direction", "features", "entry", "exit", "execution", "sizing"],
+  "properties": {
+    "version": {"const": "1"},
+    "asset": {"enum": ["BTCUSDT", "ETHUSDT", "SOLUSDT"]},
+    "timeframe": {"enum": ["1h", "4h", "1d"]},
+    "direction": {"enum": ["long_only", "long_short"]},
+    "features": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {"$ref": "#/$defs/feature"}
+    },
+    "entry": {"$ref": "#/$defs/expr"},
+    "exit": {"$ref": "#/$defs/expr"},
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fill", "fee_bps", "slippage_bps"],
+      "properties": {
+        "fill": {"const": "next_open"},
+        "fee_bps": {"type": "number", "minimum": 0, "maximum": 100},
+        "slippage_bps": {"type": "number", "minimum": 0, "maximum": 100}
+      }
+    },
+    "sizing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "fraction"],
+      "properties": {
+        "type": {"const": "fixed_fraction"},
+        "fraction": {"type": "number", "minimum": 0.01, "maximum": 1.0}
+      }
+    },
+    "signal_lag": {"type": "integer", "minimum": 0, "maximum": 5}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+    "series_src": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+    "window": {"type": "integer", "minimum": 1, "maximum": 500},
+    "min_periods": {"type": "integer", "minimum": 1, "maximum": 500},
+    "arith": {
+      "oneOf": [
+        {"type": "number"},
+        {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["add"],
+          "properties": {"add": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/arith"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["sub"],
+          "properties": {"sub": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/arith"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["mul"],
+          "properties": {"mul": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/arith"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["div"],
+          "properties": {"div": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/arith"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["max"],
+          "properties": {"max": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/arith"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["min"],
+          "properties": {"min": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/arith"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["abs"],
+          "properties": {"abs": {"$ref": "#/$defs/arith"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["neg"],
+          "properties": {"neg": {"$ref": "#/$defs/arith"}}
+        }
+      ]
+    },
+    "feature": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "window"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"enum": ["sma", "ema", "wma", "roc", "zscore", "vol", "median", "std", "max", "min"]},
+            "src": {"$ref": "#/$defs/series_src"},
+            "window": {"$ref": "#/$defs/window"},
+            "min_periods": {"$ref": "#/$defs/min_periods"},
+            "ddof": {"type": "integer", "minimum": 0, "maximum": 2}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "window"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "rsi"},
+            "src": {"$ref": "#/$defs/series_src"},
+            "window": {"$ref": "#/$defs/window"},
+            "min_periods": {"$ref": "#/$defs/min_periods"},
+            "method": {"enum": ["wilder", "sma", "ema"]}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "window"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "atr"},
+            "window": {"$ref": "#/$defs/window"},
+            "min_periods": {"$ref": "#/$defs/min_periods"},
+            "method": {"enum": ["wilder", "sma", "ema"]}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "window", "k"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"enum": ["bbands_upper", "bbands_lower"]},
+            "src": {"$ref": "#/$defs/series_src"},
+            "window": {"$ref": "#/$defs/window"},
+            "min_periods": {"$ref": "#/$defs/min_periods"},
+            "k": {"type": "number", "minimum": 0.5, "maximum": 5}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "window"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"enum": ["donchian_high", "donchian_low"]},
+            "window": {"$ref": "#/$defs/window"},
+            "min_periods": {"$ref": "#/$defs/min_periods"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "src", "n"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "lag"},
+            "src": {"$ref": "#/$defs/series_src"},
+            "n": {"type": "integer", "minimum": 1, "maximum": 200}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "fast", "slow"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "macd"},
+            "fast": {"type": "integer", "minimum": 1, "maximum": 200},
+            "slow": {"type": "integer", "minimum": 1, "maximum": 500},
+            "src": {"$ref": "#/$defs/series_src"},
+            "min_periods": {"$ref": "#/$defs/min_periods"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "fast", "slow", "signal"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"enum": ["macd_signal", "macd_hist"]},
+            "fast": {"type": "integer", "minimum": 1, "maximum": 200},
+            "slow": {"type": "integer", "minimum": 1, "maximum": 500},
+            "signal": {"type": "integer", "minimum": 1, "maximum": 200},
+            "src": {"$ref": "#/$defs/series_src"},
+            "min_periods": {"$ref": "#/$defs/min_periods"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "window", "q"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "quantile"},
+            "src": {"$ref": "#/$defs/series_src"},
+            "window": {"$ref": "#/$defs/window"},
+            "q": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+            "min_periods": {"$ref": "#/$defs/min_periods"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "expr"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "cond"},
+            "expr": {"$ref": "#/$defs/expr"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "op", "expr"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"},
+            "op": {"const": "arith"},
+            "expr": {"$ref": "#/$defs/arith"}
+          }
+        }
+      ]
+    },
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["cmp", "a", "b"],
+          "properties": {
+            "cmp": {"enum": ["<", ">", "<=", ">="]},
+            "a": {"$ref": "#/$defs/arith"},
+            "b": {"$ref": "#/$defs/arith"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["cross", "a", "b"],
+          "properties": {
+            "cross": {"enum": ["over", "under"]},
+            "a": {"$ref": "#/$defs/arith"},
+            "b": {"$ref": "#/$defs/arith"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["all"],
+          "properties": {"all": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/expr"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["any"],
+          "properties": {"any": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/expr"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["not"],
+          "properties": {"not": {"$ref": "#/$defs/expr"}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["stop_loss_pct"],
+          "properties": {"stop_loss_pct": {"type": "number", "minimum": 0.1, "maximum": 50}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["max_hold_bars"],
+          "properties": {"max_hold_bars": {"type": "integer", "minimum": 1, "maximum": 1000}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["min_hold_bars"],
+          "properties": {"min_hold_bars": {"type": "integer", "minimum": 0, "maximum": 1000}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["take_profit_pct"],
+          "properties": {"take_profit_pct": {"type": "number", "minimum": 0.1, "maximum": 200}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["trailing_stop_pct"],
+          "properties": {"trailing_stop_pct": {"type": "number", "minimum": 0.1, "maximum": 50}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["atr_trail"],
+          "properties": {
+            "atr_trail": {
+              "type": "object", "additionalProperties": false,
+              "required": ["mult", "window"],
+              "properties": {
+                "mult": {"type": "number", "minimum": 0.1, "maximum": 20},
+                "window": {"type": "integer", "minimum": 1, "maximum": 500},
+                "src": {"enum": ["close", "high"]},
+                "method": {"enum": ["wilder", "sma", "ema"]}
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

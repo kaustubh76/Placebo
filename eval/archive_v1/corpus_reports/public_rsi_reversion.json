@@ -1,0 +1,184 @@
+{
+  "trial_id": "corpus-public_rsi_reversion",
+  "created_at": "2026-12-16T06:33:23Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 641,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "bars": 32338,
+    "range_start": "2023-03-24 14:00:00+00:00",
+    "range_end": "2026-11-30 23:00:00+00:00",
+    "gaps_found": 20,
+    "dropped_ranges": 20,
+    "dropped_bars": 36987,
+    "dropped_first": "2019-01-01 00:00:00+00:00",
+    "dropped_last": "2023-03-24 12:00:00+00:00",
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 25870,
+    "is_start": "2023-03-24 14:00:00+00:00",
+    "is_end": "2026-03-06 11:00:00+00:00",
+    "holdout_start": "2026-03-06 12:00:00+00:00",
+    "holdout_end": "2026-11-30 23:00:00+00:00"
+  },
+  "translation": {
+    "strategy": {
+      "version": "1",
+      "asset": "BTCUSDT",
+      "timeframe": "1h",
+      "direction": "long_only",
+      "features": [
+        {
+          "id": "f1",
+          "op": "rsi",
+          "src": "close",
+          "window": 14
+        }
+      ],
+      "entry": {
+        "cmp": "<",
+        "a": "f1",
+        "b": 30
+      },
+      "exit": {
+        "cmp": ">",
+        "a": "f1",
+        "b": 55
+      },
+      "execution": {
+        "fill": "next_open",
+        "fee_bps": 10,
+        "slippage_bps": 5
+      },
+      "sizing": {
+        "type": "fixed_fraction",
+        "fraction": 1.0
+      }
+    },
+    "manifest": {
+      "choices": [
+        {
+          "path": "features.f1.window",
+          "type": "int",
+          "range": [
+            5,
+            30
+          ]
+        },
+        {
+          "path": "entry.b",
+          "type": "float",
+          "range": [
+            15,
+            40
+          ]
+        },
+        {
+          "path": "exit.b",
+          "type": "float",
+          "range": [
+            45,
+            75
+          ]
+        }
+      ],
+      "family": "RSI mean reversion"
+    },
+    "family": "RSI mean reversion",
+    "notes": [
+      "The source computes RSI with simple rolling means of gains and losses over 14 bars (Cutler-style), not Wilder smoothing as the docstring says. The language's rsi op is used as the closest equivalent, so values may differ slightly.",
+      "The source holds a position state: it enters when flat and RSI < 30, and exits when long and RSI > 55. This maps to the entry and exit expressions under the engine's own position handling.",
+      "The source has no stop loss, max hold, or position sizing. Sizing is set to a full fraction of 1.0, and no stop was added.",
+      "Source output is long/flat only, so direction is long_only.",
+      "Fees and slippage come from the provided parameters. Fills are at the next bar's open, per the language semantics."
+    ]
+  },
+  "candidate": {
+    "is_sharpe": -0.5712297850354378,
+    "holdout_sharpe": -0.5475364691192411,
+    "total_return": -0.4357067802138975,
+    "trade_count": 213,
+    "avg_hold_bars": 33.65727699530517,
+    "equity_curve": null
+  },
+  "original_signals_summary": {
+    "bars": 32338,
+    "nonzero_share": 0.2813099140330262
+  },
+  "fidelity": {
+    "verifiable": true,
+    "pass": false,
+    "daily_signal_match": 0.8264094955489614,
+    "orig_total_return": -0.7919380705310723,
+    "translated_total_return": -0.4357067802138975,
+    "return_rel_diff": 0.4498221560156676,
+    "thresholds": {
+      "signal_match": 0.95,
+      "return_rel_diff": 0.1
+    }
+  },
+  "untrialable_reason": "fidelity gate failed (daily signal match 82.6%, total-return difference 45.0%)",
+  "verdict": {
+    "code": "UNTRIALABLE",
+    "label": "\u26aa UNTRIALABLE",
+    "short": "UNTRIALABLE",
+    "emoji": "\u26aa",
+    "reasons": [
+      "untrialable: fidelity gate failed (daily signal match 82.6%, total-return difference 45.0%)"
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "UNTRIALABLE: fidelity gate failed (daily signal match 82.6%, total-return difference 45.0%). No verdict was given because a faithful, safe trial could not be constructed. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [
+    {
+      "phase": "translate",
+      "role": "claude",
+      "model": "claude-cli",
+      "served_model": "claude-cli",
+      "status": 200,
+      "prompt_tokens": 2,
+      "output_tokens": 1062,
+      "cached_tokens": 0,
+      "ttft_ms": null,
+      "total_ms": 9251.76,
+      "cost_usd": 0.0189999,
+      "reroutes": 0,
+      "error": null
+    }
+  ],
+  "duration_ms": 9289.3,
+  "corpus": {
+    "id": "public_rsi_reversion",
+    "origin": "public",
+    "source": "classic public description (Wilder RSI)",
+    "prompt": "RSI<30 entry, RSI>55 exit",
+    "licence_url": "https://www.investopedia.com/terms/r/rsi.asp",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "wall_s": 9.3
+  }
+}

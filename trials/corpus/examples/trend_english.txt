@@ -1,0 +1,5 @@
+Go long BTC when the 20-period simple moving average crosses above the 50-period simple moving average, but only if the 14-period RSI is below 70.
+
+Exit the position when the 20-period SMA crosses back below the 50-period SMA, or after 72 bars, or if the trade loses 5% from entry.
+
+Use a 10 bps fee and 5 bps slippage.

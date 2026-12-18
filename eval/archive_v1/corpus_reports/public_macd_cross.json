@@ -1,0 +1,94 @@
+{
+  "trial_id": "corpus-public_macd_cross",
+  "created_at": "2026-12-16T06:33:24Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 388,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "bars": 32338,
+    "range_start": "2023-03-24 14:00:00+00:00",
+    "range_end": "2026-11-30 23:00:00+00:00",
+    "gaps_found": 20,
+    "dropped_ranges": 20,
+    "dropped_bars": 36987,
+    "dropped_first": "2019-01-01 00:00:00+00:00",
+    "dropped_last": "2023-03-24 12:00:00+00:00",
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 25870,
+    "is_start": "2023-03-24 14:00:00+00:00",
+    "is_end": "2026-03-06 11:00:00+00:00",
+    "holdout_start": "2026-03-06 12:00:00+00:00",
+    "holdout_end": "2026-11-30 23:00:00+00:00"
+  },
+  "untrialable_reason": "MACD needs arithmetic between features (ema12 - ema26) and an EMA applied to that derived series (the 9-period signal line). The language has no subtraction or other arithmetic on features. The ema op only accepts a price column as its source, not a derived feature. Comparing ema12 with ema26 would be a different strategy, so no exact mapping exists.",
+  "translation": {
+    "notes": [
+      "The source is long-only: it holds a position while macd > signal and is flat otherwise.",
+      "An EMA(12)/EMA(26) crossover is expressible, but it omits the MACD signal line and was not substituted, because partial translation is not allowed."
+    ]
+  },
+  "verdict": {
+    "code": "UNTRIALABLE",
+    "label": "\u26aa UNTRIALABLE",
+    "short": "UNTRIALABLE",
+    "emoji": "\u26aa",
+    "reasons": [
+      "untrialable: MACD needs arithmetic between features (ema12 - ema26) and an EMA applied to that derived series (the 9-period signal line). The language has no subtraction or other arithmetic on features. The ema op only accepts a price column as its source, not a derived feature. Comparing ema12 with ema26 would be a different strategy, so no exact mapping exists."
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "UNTRIALABLE: MACD needs arithmetic between features (ema12 - ema26) and an EMA applied to that derived series (the 9-period signal line). The language has no subtraction or other arithmetic on features. The ema op only accepts a price column as its source, not a derived feature. Comparing ema12 with ema26 would be a different strategy, so no exact mapping exists.. No verdict was given because a faithful, safe trial could not be constructed. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [
+    {
+      "phase": "translate",
+      "role": "claude",
+      "model": "claude-cli",
+      "served_model": "claude-cli",
+      "status": 200,
+      "prompt_tokens": 2,
+      "output_tokens": 430,
+      "cached_tokens": 0,
+      "ttft_ms": null,
+      "total_ms": 6574.11,
+      "cost_usd": 0.0120099,
+      "reroutes": 0,
+      "error": null
+    }
+  ],
+  "duration_ms": 6596.3,
+  "corpus": {
+    "id": "public_macd_cross",
+    "origin": "public",
+    "source": "classic public description (MACD)",
+    "prompt": "MACD signal-line crossover",
+    "licence_url": "https://www.investopedia.com/terms/m/macd.asp",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "wall_s": 6.6
+  }
+}

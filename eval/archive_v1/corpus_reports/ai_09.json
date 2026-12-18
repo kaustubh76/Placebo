@@ -1,0 +1,95 @@
+{
+  "trial_id": "corpus-ai_09",
+  "created_at": "2026-12-16T06:32:19Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 2081,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "bars": 32338,
+    "range_start": "2023-03-24 14:00:00+00:00",
+    "range_end": "2026-11-30 23:00:00+00:00",
+    "gaps_found": 20,
+    "dropped_ranges": 20,
+    "dropped_bars": 36987,
+    "dropped_first": "2019-01-01 00:00:00+00:00",
+    "dropped_last": "2023-03-24 12:00:00+00:00",
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 25870,
+    "is_start": "2023-03-24 14:00:00+00:00",
+    "is_end": "2026-03-06 11:00:00+00:00",
+    "holdout_start": "2026-03-06 12:00:00+00:00",
+    "holdout_end": "2026-11-30 23:00:00+00:00"
+  },
+  "untrialable_reason": "The strategy relies on the MACD histogram (EMA12 - EMA26, then a 9-period EMA of that difference, then the histogram = MACD - signal). The language has no arithmetic between features, so the EMA12 - EMA26 difference cannot be built. The 'ema' op only accepts price columns as 'src', not another feature, so the 9-period signal line cannot be built either. The entry condition (hist > 0 and rising) and the exit condition (hist < 0) therefore cannot be expressed. Dropping or replacing the MACD logic would be a partial translation, which is not allowed.",
+  "translation": {
+    "notes": [
+      "The EMA(200) trend filter (close > trend, and the exit when close < trend) maps to the 'ema' op.",
+      "The RSI band checks (50 < RSI < 72 on entry; RSI > 80 or RSI < 42 on exit) map to the 'rsi' op, though the source uses Wilder smoothing and the op's exact smoothing may differ slightly.",
+      "The MACD histogram conditions are the only blocker, but they are central to both the entry and the exit, so the strategy is marked unsupported rather than approximated."
+    ]
+  },
+  "verdict": {
+    "code": "UNTRIALABLE",
+    "label": "\u26aa UNTRIALABLE",
+    "short": "UNTRIALABLE",
+    "emoji": "\u26aa",
+    "reasons": [
+      "untrialable: The strategy relies on the MACD histogram (EMA12 - EMA26, then a 9-period EMA of that difference, then the histogram = MACD - signal). The language has no arithmetic between features, so the EMA12 - EMA26 difference cannot be built. The 'ema' op only accepts price columns as 'src', not another feature, so the 9-period signal line cannot be built either. The entry condition (hist > 0 and rising) and the exit condition (hist < 0) therefore cannot be expressed. Dropping or replacing the MACD logic would be a partial translation, which is not allowed."
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "UNTRIALABLE: The strategy relies on the MACD histogram (EMA12 - EMA26, then a 9-period EMA of that difference, then the histogram = MACD - signal). The language has no arithmetic between features, so the EMA12 - EMA26 difference cannot be built. The 'ema' op only accepts price columns as 'src', not another feature, so the 9-period signal line cannot be built either. The entry condition (hist > 0 and rising) and the exit condition (hist < 0) therefore cannot be expressed. Dropping or replacing the MACD logic would be a partial translation, which is not allowed.. No verdict was given because a faithful, safe trial could not be constructed. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [
+    {
+      "phase": "translate",
+      "role": "claude",
+      "model": "claude-cli",
+      "served_model": "claude-cli",
+      "status": 200,
+      "prompt_tokens": 2,
+      "output_tokens": 728,
+      "cached_tokens": 0,
+      "ttft_ms": null,
+      "total_ms": 8170.01,
+      "cost_usd": 0.0195519,
+      "reroutes": 0,
+      "error": null
+    }
+  ],
+  "duration_ms": 8201.5,
+  "corpus": {
+    "id": "ai_09",
+    "origin": "ai-written",
+    "source": "claude-sonnet via Claude Code CLI",
+    "prompt": "Write a profitable crypto trading strategy using RSI and MACD for BTCUSDT 1h in Python with pandas. Define generate_signals(df) -> pd.Series of 0/1 values aligned to df.index, where df has columns open, high, low, close, volume and a UTC DatetimeIndex. Return only Python code.",
+    "licence_url": "generated for this evaluation",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "wall_s": 8.2
+  }
+}

@@ -1,0 +1,386 @@
+{
+  "title": "PLACEBO strategy library: pre-registered classic strategies",
+  "registered_at": "2026-12-17T05:52:07Z",
+  "protocol": 2,
+  "defaults": {
+    "fee_bps": 10,
+    "slippage_bps": 5,
+    "seed": 42,
+    "direction": "long_only",
+    "fraction": 1.0
+  },
+  "listing_rule": "A strategy x market is listed as passed only if its trial is APPROVED under protocol v2. Every candidate below is tested on every listed market and every result is published, including failures. Nothing is added, removed or re-parameterised after results are seen.",
+  "near_miss_rule": "A trial that fails exactly one of the five gates is a near-miss. Up to 5 near-misses (fewest failed gates, then highest DSR) get the Strategy Doctor; a winner rated improved or promising is promoted to a full trial in the same lineage, whose deflated Sharpe counts every earlier try. Approvals from this route are listed separately as 'approved after treatment'.",
+  "disclaimer": "Passing PLACEBO's test is not a recommendation. Past performance does not predict future results.",
+  "candidates": [
+    {
+      "id": "tsmom28",
+      "name": "Time-series momentum (28 days)",
+      "timeframe": "1d",
+      "rules": "Hold the coin while its 28-day return is positive; go flat when it turns negative.",
+      "reference": "Moskowitz, Ooi & Pedersen (2012), Time series momentum, JFE; Liu & Tsyvinski (2021), Risks and returns of cryptocurrency, RFS",
+      "strategy": {
+        "version": "1",
+        "asset": "BTCUSDT",
+        "timeframe": "1d",
+        "direction": "long_only",
+        "features": [
+          {
+            "id": "f1",
+            "op": "roc",
+            "src": "close",
+            "window": 28
+          }
+        ],
+        "entry": {
+          "cmp": ">",
+          "a": "f1",
+          "b": 0
+        },
+        "exit": {
+          "cmp": "<",
+          "a": "f1",
+          "b": 0
+        },
+        "execution": {
+          "fill": "next_open",
+          "fee_bps": 10,
+          "slippage_bps": 5
+        },
+        "sizing": {
+          "type": "fixed_fraction",
+          "fraction": 1.0
+        }
+      },
+      "manifest": {
+        "family": "time-series momentum",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              14,
+              56
+            ]
+          },
+          {
+            "path": "entry.b",
+            "type": "float",
+            "range": [
+              -3,
+              3
+            ]
+          },
+          {
+            "path": "exit.b",
+            "type": "float",
+            "range": [
+              -3,
+              3
+            ]
+          }
+        ]
+      },
+      "markets": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    },
+    {
+      "id": "turtle55",
+      "name": "Turtle breakout 55/20",
+      "timeframe": "1d",
+      "rules": "Buy when the close breaks above the highest high of the previous 55 days; sell when it closes below the lowest low of the previous 20 days.",
+      "reference": "Curtis Faith (2007), Way of the Turtle (System 2)",
+      "strategy": {
+        "version": "1",
+        "asset": "BTCUSDT",
+        "timeframe": "1d",
+        "direction": "long_only",
+        "features": [
+          {
+            "id": "f1",
+            "op": "donchian_high",
+            "window": 55
+          },
+          {
+            "id": "f2",
+            "op": "donchian_low",
+            "window": 20
+          }
+        ],
+        "entry": {
+          "cmp": ">",
+          "a": "close",
+          "b": "f1"
+        },
+        "exit": {
+          "cmp": "<",
+          "a": "close",
+          "b": "f2"
+        },
+        "execution": {
+          "fill": "next_open",
+          "fee_bps": 10,
+          "slippage_bps": 5
+        },
+        "sizing": {
+          "type": "fixed_fraction",
+          "fraction": 1.0
+        }
+      },
+      "manifest": {
+        "family": "Donchian channel breakout",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              20,
+              100
+            ]
+          },
+          {
+            "path": "features.f2.window",
+            "type": "int",
+            "range": [
+              10,
+              40
+            ]
+          }
+        ]
+      },
+      "markets": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    },
+    {
+      "id": "ma200",
+      "name": "200-day moving-average filter",
+      "timeframe": "1d",
+      "rules": "Hold the coin while the close is above its 200-day simple moving average; go flat when it closes below.",
+      "reference": "Meb Faber (2007), A Quantitative Approach to Tactical Asset Allocation, Journal of Wealth Management",
+      "strategy": {
+        "version": "1",
+        "asset": "BTCUSDT",
+        "timeframe": "1d",
+        "direction": "long_only",
+        "features": [
+          {
+            "id": "f1",
+            "op": "sma",
+            "src": "close",
+            "window": 200
+          },
+          {
+            "id": "f2",
+            "op": "sma",
+            "src": "close",
+            "window": 200
+          }
+        ],
+        "entry": {
+          "cmp": ">",
+          "a": "close",
+          "b": "f1"
+        },
+        "exit": {
+          "cmp": "<",
+          "a": "close",
+          "b": "f2"
+        },
+        "execution": {
+          "fill": "next_open",
+          "fee_bps": 10,
+          "slippage_bps": 5
+        },
+        "sizing": {
+          "type": "fixed_fraction",
+          "fraction": 1.0
+        }
+      },
+      "manifest": {
+        "family": "moving-average trend filter",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              100,
+              300
+            ]
+          },
+          {
+            "path": "features.f2.window",
+            "type": "int",
+            "range": [
+              100,
+              300
+            ]
+          }
+        ]
+      },
+      "markets": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    },
+    {
+      "id": "ema20_100",
+      "name": "EMA 20/100 crossover (4h)",
+      "timeframe": "4h",
+      "rules": "On 4-hour candles, hold the coin while the 20-period EMA is above the 100-period EMA; go flat when it crosses below.",
+      "reference": "Classic dual moving-average crossover (e.g. Brock, Lakonishok & LeBaron 1992, Journal of Finance)",
+      "strategy": {
+        "version": "1",
+        "asset": "BTCUSDT",
+        "timeframe": "4h",
+        "direction": "long_only",
+        "features": [
+          {
+            "id": "f1",
+            "op": "ema",
+            "src": "close",
+            "window": 20
+          },
+          {
+            "id": "f2",
+            "op": "ema",
+            "src": "close",
+            "window": 100
+          }
+        ],
+        "entry": {
+          "cmp": ">",
+          "a": "f1",
+          "b": "f2"
+        },
+        "exit": {
+          "cmp": "<",
+          "a": "f1",
+          "b": "f2"
+        },
+        "execution": {
+          "fill": "next_open",
+          "fee_bps": 10,
+          "slippage_bps": 5
+        },
+        "sizing": {
+          "type": "fixed_fraction",
+          "fraction": 1.0
+        }
+      },
+      "manifest": {
+        "family": "dual moving-average crossover",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              10,
+              40
+            ]
+          },
+          {
+            "path": "features.f2.window",
+            "type": "int",
+            "range": [
+              50,
+              200
+            ]
+          }
+        ]
+      },
+      "markets": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    },
+    {
+      "id": "boll20",
+      "name": "Bollinger breakout 20/2\u03c3",
+      "timeframe": "1d",
+      "rules": "Buy when the close breaks above the upper Bollinger band (20 days, 2 standard deviations); sell when it closes back below the 20-day average.",
+      "reference": "John Bollinger (2001), Bollinger on Bollinger Bands",
+      "strategy": {
+        "version": "1",
+        "asset": "BTCUSDT",
+        "timeframe": "1d",
+        "direction": "long_only",
+        "features": [
+          {
+            "id": "f1",
+            "op": "bbands_upper",
+            "src": "close",
+            "window": 20,
+            "k": 2.0
+          },
+          {
+            "id": "f2",
+            "op": "sma",
+            "src": "close",
+            "window": 20
+          }
+        ],
+        "entry": {
+          "cmp": ">",
+          "a": "close",
+          "b": "f1"
+        },
+        "exit": {
+          "cmp": "<",
+          "a": "close",
+          "b": "f2"
+        },
+        "execution": {
+          "fill": "next_open",
+          "fee_bps": 10,
+          "slippage_bps": 5
+        },
+        "sizing": {
+          "type": "fixed_fraction",
+          "fraction": 1.0
+        }
+      },
+      "manifest": {
+        "family": "volatility-band breakout",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              10,
+              40
+            ]
+          },
+          {
+            "path": "features.f1.k",
+            "type": "float",
+            "range": [
+              1.5,
+              3.0
+            ]
+          },
+          {
+            "path": "features.f2.window",
+            "type": "int",
+            "range": [
+              10,
+              40
+            ]
+          }
+        ]
+      },
+      "markets": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    }
+  ]
+}

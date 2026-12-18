@@ -1,0 +1,14 @@
+//@version=5
+strategy("SMA Cross Trend", overlay=true)
+
+fast = ta.sma(close, 20)
+slow = ta.sma(close, 50)
+rsi = ta.rsi(close, 14)
+
+longCondition = ta.crossover(fast, slow) and rsi < 70
+if (longCondition)
+    strategy.entry("Long", strategy.long)
+
+exitCondition = ta.crossunder(fast, slow)
+if (exitCondition)
+    strategy.close("Long")

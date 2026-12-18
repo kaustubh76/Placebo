@@ -1,0 +1,234 @@
+import type {
+  DosageResult,
+  ExampleStrategy,
+  ForwardBoard,
+  ForwardRun,
+  HealthData,
+  JobInfo,
+  LibraryData,
+  ScoreboardData,
+  TrialDetail,
+  TrialListItem,
+  TrialSpec,
+} from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const UNREACHABLE = "Cannot reach the PLACEBO API. Is the backend running?";
+
+/** The server's own limit on pasted source (backend/app.py MAX_SOURCE_CHARS). */
+export const MAX_SOURCE_CHARS = 50_000;
+
+interface ValidationItem {
+  type?: string;
+  loc?: unknown[];
+  msg?: string;
+  ctx?: Record<string, unknown>;
+}
+
+/** One FastAPI validation entry as a sentence. Never echoes `input` (it can be the whole source). */
+function validationSentence(item: ValidationItem): string {
+  const loc = Array.isArray(item.loc) ? item.loc.filter((p) => p !== "body") : [];
+  const field = loc.length ? String(loc[loc.length - 1]) : "";
+  if (field === "source" && item.type === "string_too_long") {
+    return `The strategy is too long — the limit is ${MAX_SOURCE_CHARS.toLocaleString("en-US")} characters.`;
+  }
+  if (field === "source" && item.type === "string_too_short") return "Paste a strategy first.";
+  const msg = (item.msg ?? "is not valid").replace(/^Value error,\s*/i, "");
+  return field ? `${field.replace(/_/g, " ")}: ${msg}` : msg;
+}
+
+/** Whatever the server sent back, as one readable sentence. */
+function detailSentence(detail: unknown): string | null {
+  if (typeof detail === "string") return detail.trim() || null;
+  if (Array.isArray(detail) && detail.length) {
+    const parts = [...new Set(detail.map((d) => validationSentence((d ?? {}) as ValidationItem)))];
+    return parts.slice(0, 3).join(" · ");
+  }
+  return null;
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    throw new ApiError(UNREACHABLE, 0);
+  }
+  if (!res.ok) {
+    let detail: string | null = null;
+    try {
+      const body = await res.json();
+      detail = detailSentence(body?.detail);
+    } catch {
+      // not JSON: a proxy page or a crash; fall through to the status line
+    }
+    const status = `${res.status}${res.statusText ? ` ${res.statusText}` : ""}`;
+    if (!detail) {
+      detail =
+        res.status >= 500
+          ? `The PLACEBO API hit a server error (${status}). Try again in a moment.`
+          : res.status === 404
+            ? "not found"
+            : `The PLACEBO API refused the request (${status}).`;
+    }
+    throw new ApiError(detail, res.status);
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ApiError("The PLACEBO API sent a response this page could not read.", res.status);
+  }
+}
+
+export function createTrial(spec: TrialSpec): Promise<{ trial_id: string }> {
+  return request("/api/trials", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(spec),
+  });
+}
+
+export function getTrial(id: string): Promise<TrialDetail> {
+  return request(`/api/trials/${encodeURIComponent(id)}`);
+}
+
+export async function listTrials(limit = 40): Promise<TrialListItem[]> {
+  const data = await request<{ trials: TrialListItem[] }>(`/api/trials?limit=${limit}`);
+  return data.trials ?? [];
+}
+
+export async function getExamples(): Promise<ExampleStrategy[]> {
+  const data = await request<{ examples: ExampleStrategy[] }>("/api/examples");
+  return data.examples ?? [];
+}
+
+export function getScoreboard(): Promise<ScoreboardData> {
+  return request("/api/scoreboard");
+}
+
+export function getHealth(): Promise<HealthData> {
+  return request("/api/health");
+}
+
+// ----------------------------------------------------------------------------- Strategy Doctor
+export function startDoctor(trialId: string): Promise<{ job_id: string; already_running?: boolean }> {
+  return request(`/api/trials/${encodeURIComponent(trialId)}/doctor`, { method: "POST" });
+}
+
+export function getJob(jobId: string): Promise<JobInfo> {
+  return request(`/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export async function listTrialJobs(trialId: string): Promise<Array<{ id: string; kind: string; status: string; created_at: string }>> {
+  const data = await request<{ jobs: Array<{ id: string; kind: string; status: string; created_at: string }> }>(
+    `/api/trials/${encodeURIComponent(trialId)}/jobs`,
+  );
+  return data.jobs ?? [];
+}
+
+/** Put a strategy-language strategy (e.g. a Doctor treatment) on a full trial in the same lineage. */
+export function trialFromStrategy(
+  strategy: Record<string, unknown>,
+  parentTrialId: string | null,
+  opts: { fee_bps?: number; slippage_bps?: number; public?: boolean; manifest?: Record<string, unknown> | null } = {},
+): Promise<{ trial_id: string }> {
+  return createTrial({
+    source: JSON.stringify(strategy),
+    format: "dsl",
+    asset: String(strategy.asset ?? "BTCUSDT"),
+    timeframe: String(strategy.timeframe ?? "1h"),
+    fee_bps: opts.fee_bps ?? 10,
+    slippage_bps: opts.slippage_bps ?? 5,
+    public: opts.public ?? false,
+    parent_trial_id: parentTrialId,
+    manifest: opts.manifest ?? null,
+  });
+}
+
+export function getLibrary(): Promise<LibraryData> {
+  return request("/api/library");
+}
+
+// ----------------------------------------------------------------------------- paper forward trials
+export async function enrollForward(trialId: string): Promise<ForwardRun> {
+  const data = await request<{ run: ForwardRun }>(`/api/trials/${encodeURIComponent(trialId)}/enroll`, {
+    method: "POST",
+  });
+  return data.run;
+}
+
+export async function getTrialForward(trialId: string): Promise<ForwardRun | null> {
+  const data = await request<{ run: ForwardRun | null }>(`/api/trials/${encodeURIComponent(trialId)}/forward`);
+  return data.run ?? null;
+}
+
+export function getForwardBoard(): Promise<ForwardBoard> {
+  return request("/api/forward");
+}
+
+export async function getForwardRun(runId: string): Promise<ForwardRun> {
+  const data = await request<{ run: ForwardRun }>(`/api/forward/${encodeURIComponent(runId)}`);
+  return data.run;
+}
+
+// ----------------------------------------------------------------------------- "If I invest $X"
+export function getDosage(
+  trialId: string,
+  body: { capital: number; horizon_days: number; max_drawdown_pct: number },
+): Promise<DosageResult> {
+  return request(`/api/trials/${encodeURIComponent(trialId)}/dosage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export interface RecordedEvent {
+  seq: number;
+  type: string;
+  payload: Record<string, unknown>;
+  ts: number;
+}
+
+/** Every stored event of a finished trial. The SSE endpoint replays history and closes for
+ *  finished trials, so a plain fetch of the stream body returns the whole recording. */
+export async function getRecordedEvents(id: string): Promise<RecordedEvent[]> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/trials/${encodeURIComponent(id)}/events`, {
+      headers: { Accept: "text/event-stream" },
+    });
+  } catch {
+    throw new ApiError(UNREACHABLE, 0);
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status === 404 ? "trial not found" : `The PLACEBO API could not replay this trial (${res.status}).`,
+      res.status,
+    );
+  }
+  const text = await res.text();
+  const out: RecordedEvent[] = [];
+  for (const frame of text.split(/\n\n+/)) {
+    const data = frame
+      .split("\n")
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trimStart())
+      .join("\n");
+    if (!data) continue;
+    try {
+      const ev = JSON.parse(data) as RecordedEvent;
+      if (ev && typeof ev.type === "string") out.push(ev);
+    } catch {
+      /* skip malformed frame */
+    }
+  }
+  return out.sort((a, b) => a.seq - b.seq);
+}

@@ -1,0 +1,96 @@
+{
+  "trial_id": "corpus-ai_08",
+  "created_at": "2026-12-16T06:32:09Z",
+  "input": {
+    "format_requested": "python",
+    "asset": "SOLUSDT",
+    "timeframe": "1d",
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0,
+    "source_chars": 1673,
+    "format_detected": "python"
+  },
+  "seed": 42,
+  "thresholds": {
+    "placebo_pct": 0.95,
+    "dsr": 0.95,
+    "holdout_sharpe": 0.0,
+    "random_pct": 0.95
+  },
+  "disclaimer": "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
+  "sandbox_mode": "docker",
+  "data": {
+    "asset": "SOLUSDT",
+    "timeframe": "1d",
+    "bars": 2303,
+    "range_start": "2020-08-11 00:00:00+00:00",
+    "range_end": "2026-11-30 00:00:00+00:00",
+    "gaps_found": 0,
+    "dropped_ranges": 0,
+    "dropped_bars": 0,
+    "dropped_first": null,
+    "dropped_last": null,
+    "duplicates_dropped": 0
+  },
+  "split": {
+    "is_fraction": 0.8,
+    "split_bar": 1842,
+    "is_start": "2020-08-11 00:00:00+00:00",
+    "is_end": "2025-08-26 00:00:00+00:00",
+    "holdout_start": "2025-08-27 00:00:00+00:00",
+    "holdout_end": "2026-11-30 00:00:00+00:00"
+  },
+  "untrialable_reason": "The entry filter `atr_pct < 0.12` (ATR divided by close) cannot be expressed. The language has no division or arithmetic on operands, so a normalized ATR cannot be compared with a threshold, and `atr < 0.12*close` is not expressible either. Two further constructs also have no clean mapping. The exit `mom_fast < -0.05` needs a precise fractional rate-of-change threshold, but the unit convention of the `roc` op is not defined. The source ATR is an EMA (span 14) of true range, and the language's `atr` op may use a different smoothing. Dropping the volatility filter would change the strategy's behaviour, and partial translation is not allowed.",
+  "translation": {
+    "notes": [
+      "Everything else maps cleanly: EMA 20/50/100 trend stack, 20- and 60-bar rate of change above 0, breakout of the prior 30-bar high (donchian_high 30), and the exit when close falls below EMA 50 or 20-bar momentum drops below -5%.",
+      "The only blocker for the entry is the ATR-as-percent-of-price filter (atr/close < 0.12), which needs a division operator that does not exist.",
+      "The source's one-bar shift of the position state matches the language's next_open fill semantics, so it is not a blocker.",
+      "No approximated or dropped logic was substituted, because that would silently change the strategy."
+    ]
+  },
+  "verdict": {
+    "code": "UNTRIALABLE",
+    "label": "\u26aa UNTRIALABLE",
+    "short": "UNTRIALABLE",
+    "emoji": "\u26aa",
+    "reasons": [
+      "untrialable: The entry filter `atr_pct < 0.12` (ATR divided by close) cannot be expressed. The language has no division or arithmetic on operands, so a normalized ATR cannot be compared with a threshold, and `atr < 0.12*close` is not expressible either. Two further constructs also have no clean mapping. The exit `mom_fast < -0.05` needs a precise fractional rate-of-change threshold, but the unit convention of the `roc` op is not defined. The source ATR is an EMA (span 14) of true range, and the language's `atr` op may use a different smoothing. Dropping the volatility filter would change the strategy's behaviour, and partial translation is not allowed."
+    ],
+    "thresholds": {
+      "placebo_pct": 0.95,
+      "dsr": 0.95,
+      "holdout_sharpe": 0.0,
+      "random_pct": 0.95
+    }
+  },
+  "explanation": "UNTRIALABLE: The entry filter `atr_pct < 0.12` (ATR divided by close) cannot be expressed. The language has no division or arithmetic on operands, so a normalized ATR cannot be compared with a threshold, and `atr < 0.12*close` is not expressible either. Two further constructs also have no clean mapping. The exit `mom_fast < -0.05` needs a precise fractional rate-of-change threshold, but the unit convention of the `roc` op is not defined. The source ATR is an EMA (span 14) of true range, and the language's `atr` op may use a different smoothing. Dropping the volatility filter would change the strategy's behaviour, and partial translation is not allowed.. No verdict was given because a faithful, safe trial could not be constructed. PLACEBO tests strategies; it does not recommend trades.",
+  "run_log": [
+    {
+      "phase": "translate",
+      "role": "claude",
+      "model": "claude-cli",
+      "served_model": "claude-cli",
+      "status": 200,
+      "prompt_tokens": 2,
+      "output_tokens": 994,
+      "cached_tokens": 0,
+      "ttft_ms": null,
+      "total_ms": 12048.25,
+      "cost_usd": 0.0209779,
+      "reroutes": 0,
+      "error": null
+    }
+  ],
+  "duration_ms": 12072.7,
+  "corpus": {
+    "id": "ai_08",
+    "origin": "ai-written",
+    "source": "claude-sonnet via Claude Code CLI",
+    "prompt": "Write a momentum trading strategy for SOLUSDT on the daily timeframe in Python using pandas. Define generate_signals(df) -> pd.Series of 0/1 values aligned to df.index, where df has columns open, high, low, close, volume and a UTC DatetimeIndex. Return only Python code.",
+    "licence_url": "generated for this evaluation",
+    "asset": "SOLUSDT",
+    "timeframe": "1d",
+    "wall_s": 12.1
+  }
+}

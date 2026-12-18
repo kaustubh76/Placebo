@@ -1,0 +1,452 @@
+{
+  "started_at": "2026-12-17T05:54:20Z",
+  "stage": "done",
+  "runs": {
+    "tsmom28:BTCUSDT": {
+      "trial_id": "90a092a84a11",
+      "status": "done",
+      "verdict": "APPROVED",
+      "diagnosis": "ROBUST_EDGE",
+      "diagnosis_title": "Robust edge",
+      "failed_gates": [],
+      "dsr": 0.995420987413319,
+      "random_pct": 0.9921875,
+      "is_trades": 88,
+      "duration_ms": 18059.7,
+      "wall_s": 18.4,
+      "finished_at": "2026-12-17T05:54:39Z",
+      "forward_enrolled": true,
+      "verdict_v21": "APPROVED",
+      "diagnosis_v21": "Robust edge"
+    },
+    "tsmom28:ETHUSDT": {
+      "trial_id": "5ab1b76a0d2c",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E2",
+        "E5"
+      ],
+      "dsr": 0.9302465700679265,
+      "random_pct": 0.87890625,
+      "is_trades": 95,
+      "duration_ms": 18593.7,
+      "wall_s": 21.1,
+      "finished_at": "2026-12-17T05:55:00Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "tsmom28:SOLUSDT": {
+      "trial_id": "456f32590c2f",
+      "status": "done",
+      "verdict": "APPROVED",
+      "diagnosis": "ROBUST_EDGE",
+      "diagnosis_title": "Robust edge",
+      "failed_gates": [],
+      "dsr": 0.9992335074748729,
+      "random_pct": 0.99609375,
+      "is_trades": 62,
+      "duration_ms": 21769.2,
+      "wall_s": 22.9,
+      "finished_at": "2026-12-17T05:55:25Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Too few look-alikes to judge"
+    },
+    "turtle55:BTCUSDT": {
+      "trial_id": "9af22a0d775d",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E3",
+        "E4",
+        "E5"
+      ],
+      "dsr": 0.9841340485076722,
+      "random_pct": 0.8671875,
+      "is_trades": 14,
+      "duration_ms": 19813.4,
+      "wall_s": 22.2,
+      "finished_at": "2026-12-17T05:55:47Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "turtle55:ETHUSDT": {
+      "trial_id": "507b73c4785d",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E4",
+        "E5"
+      ],
+      "dsr": 0.9623218594347449,
+      "random_pct": 0.8828125,
+      "is_trades": 16,
+      "duration_ms": 19883.4,
+      "wall_s": 21.8,
+      "finished_at": "2026-12-17T05:56:09Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "turtle55:SOLUSDT": {
+      "trial_id": "425325884227",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E3",
+        "E4",
+        "E5"
+      ],
+      "dsr": 0.9779078534411002,
+      "random_pct": 0.93359375,
+      "is_trades": 12,
+      "duration_ms": 17112.4,
+      "wall_s": 18.2,
+      "finished_at": "2026-12-17T05:56:27Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "ma200:BTCUSDT": {
+      "trial_id": "a82de2070edd",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E2",
+        "E4",
+        "E5"
+      ],
+      "dsr": 0.6351813501360762,
+      "random_pct": 0.40625,
+      "is_trades": 27,
+      "duration_ms": 18272.7,
+      "wall_s": 19.4,
+      "finished_at": "2026-12-17T05:56:47Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "ma200:ETHUSDT": {
+      "trial_id": "738b14c9fd7a",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E4",
+        "E5"
+      ],
+      "dsr": 0.9734585413078758,
+      "random_pct": 0.81640625,
+      "is_trades": 17,
+      "duration_ms": 18095.2,
+      "wall_s": 18.2,
+      "finished_at": "2026-12-17T05:57:05Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "ma200:SOLUSDT": {
+      "trial_id": "bde5044b4f98",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E3",
+        "E4",
+        "E5"
+      ],
+      "dsr": 0.9766382757724833,
+      "random_pct": 0.8125,
+      "is_trades": 21,
+      "duration_ms": 21687.6,
+      "wall_s": 23.2,
+      "finished_at": "2026-12-17T05:57:29Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "ema20_100:BTCUSDT": {
+      "trial_id": "f22494c2d5e5",
+      "status": "done",
+      "verdict": "APPROVED",
+      "diagnosis": "ROBUST_EDGE",
+      "diagnosis_title": "Robust edge",
+      "failed_gates": [],
+      "dsr": 0.994969375811414,
+      "random_pct": 0.96484375,
+      "is_trades": 76,
+      "duration_ms": 20452.9,
+      "wall_s": 21.8,
+      "finished_at": "2026-12-17T05:57:50Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Too few look-alikes to judge"
+    },
+    "ema20_100:ETHUSDT": {
+      "trial_id": "47ea9e7c1974",
+      "status": "done",
+      "verdict": "APPROVED",
+      "diagnosis": "ROBUST_EDGE",
+      "diagnosis_title": "Robust edge",
+      "failed_gates": [],
+      "dsr": 0.9968615064367868,
+      "random_pct": 0.984375,
+      "is_trades": 84,
+      "duration_ms": 25743.2,
+      "wall_s": 26.7,
+      "finished_at": "2026-12-17T05:58:18Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Too few look-alikes to judge"
+    },
+    "ema20_100:SOLUSDT": {
+      "trial_id": "231cdadb9f5f",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E5"
+      ],
+      "dsr": 0.998848301162463,
+      "random_pct": 0.9453125,
+      "is_trades": 70,
+      "duration_ms": 19179.7,
+      "wall_s": 21.3,
+      "finished_at": "2026-12-17T05:58:41Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "boll20:BTCUSDT": {
+      "trial_id": "741f553f3ade",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "dsr": 0.7060806339695984,
+      "random_pct": 0.7890625,
+      "is_trades": 53,
+      "duration_ms": 17337.4,
+      "wall_s": 18.3,
+      "finished_at": "2026-12-17T05:59:00Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "boll20:ETHUSDT": {
+      "trial_id": "e266baf24951",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "MARKET_RIDE",
+      "diagnosis_title": "Just riding the market",
+      "failed_gates": [
+        "E1",
+        "E2",
+        "E5"
+      ],
+      "dsr": 0.8348438613124796,
+      "random_pct": 0.94140625,
+      "is_trades": 40,
+      "duration_ms": 19935.5,
+      "wall_s": 22.7,
+      "finished_at": "2026-12-17T05:59:24Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Just riding the market"
+    },
+    "boll20:SOLUSDT": {
+      "trial_id": "2a9bbdf73846",
+      "status": "done",
+      "verdict": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis": "THIN_EVIDENCE",
+      "diagnosis_title": "Too few trades to tell",
+      "failed_gates": [
+        "E2",
+        "E4"
+      ],
+      "dsr": 0.8737062730211171,
+      "random_pct": 0.98046875,
+      "is_trades": 29,
+      "duration_ms": 22095.0,
+      "wall_s": 23.5,
+      "finished_at": "2026-12-17T05:59:50Z",
+      "forward_enrolled": true,
+      "verdict_v21": "NO_BETTER_THAN_PLACEBO",
+      "diagnosis_v21": "Too few trades to tell"
+    }
+  },
+  "treatments": {
+    "tsmom28:SOLUSDT": {
+      "parent_trial_id": "456f32590c2f",
+      "started_at": "2026-12-17T10:54:25Z",
+      "job_id": "dr57d5b5e026",
+      "outcome": "no_survivor",
+      "summary": "No treatment survived: 40 treatments were scored on train; none of the top 5 beat the median random-timing strategy on validation. The holdout stayed sealed.",
+      "change": null,
+      "rx": null,
+      "finished_at": "2026-12-17T10:54:31Z"
+    },
+    "ema20_100:ETHUSDT": {
+      "parent_trial_id": "47ea9e7c1974",
+      "started_at": "2026-12-17T10:54:31Z",
+      "job_id": "dr6bfc37dc72",
+      "outcome": "improved",
+      "summary": "Best treatment #15 (REGIME_FILTER: +sma(close,176); +lag(f3,5); entry rule changed): validation Sharpe +1.28 vs original +0.76; sealed holdout Sharpe +0.91, beats 92% of random timing; DSR 0.99 over 44 variants.",
+      "change": "+sma(close,176); +lag(f3,5); entry rule changed",
+      "rx": "REGIME_FILTER",
+      "child_manifest": {
+        "family": "dual moving-average crossover (treated)",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              10,
+              40
+            ]
+          },
+          {
+            "path": "features.f2.window",
+            "type": "int",
+            "range": [
+              50,
+              200
+            ]
+          },
+          {
+            "path": "features.f3.window",
+            "type": "int",
+            "range": [
+              88,
+              352
+            ]
+          },
+          {
+            "path": "features.f4.n",
+            "type": "int",
+            "range": [
+              2,
+              10
+            ]
+          }
+        ],
+        "registered_kept": 2,
+        "auto_added": 2
+      },
+      "child_trial_id": "4fba7709fcb8",
+      "child": {
+        "status": "done",
+        "verdict": "NO_BETTER_THAN_PLACEBO",
+        "diagnosis": "THIN_PLACEBO",
+        "diagnosis_title": "Too few look-alikes to judge",
+        "failed_gates": [
+          "E6"
+        ],
+        "dsr": 0.9936788070107557,
+        "random_pct": 0.9921875,
+        "is_trades": 66,
+        "n_lookalikes": 17,
+        "n_trials": 56,
+        "duration_ms": 23983.9
+      },
+      "finished_at": "2026-12-17T10:55:04Z"
+    },
+    "ema20_100:BTCUSDT": {
+      "parent_trial_id": "f22494c2d5e5",
+      "started_at": "2026-12-17T10:55:04Z",
+      "job_id": "dr1d0833f789",
+      "outcome": "improved",
+      "summary": "Best treatment #27 (REDUCE_TURNOVER: f1.window 20->30; f2.window 100->150): validation Sharpe +1.89 vs original +1.63; sealed holdout Sharpe +0.17, beats 79% of random timing; DSR 1.00 over 42 variants.",
+      "change": "f1.window 20->30; f2.window 100->150",
+      "rx": "REDUCE_TURNOVER",
+      "child_manifest": {
+        "family": "dual moving-average crossover (treated)",
+        "choices": [
+          {
+            "path": "features.f1.window",
+            "type": "int",
+            "range": [
+              10,
+              40
+            ]
+          },
+          {
+            "path": "features.f2.window",
+            "type": "int",
+            "range": [
+              50,
+              200
+            ]
+          }
+        ],
+        "registered_kept": 2,
+        "auto_added": 0
+      },
+      "child_trial_id": "cb2c9c929311",
+      "child": {
+        "status": "done",
+        "verdict": "NO_BETTER_THAN_PLACEBO",
+        "diagnosis": "THIN_PLACEBO",
+        "diagnosis_title": "Too few look-alikes to judge",
+        "failed_gates": [
+          "E6"
+        ],
+        "dsr": 0.9960171268339794,
+        "random_pct": 0.99609375,
+        "is_trades": 49,
+        "n_lookalikes": 4,
+        "n_trials": 41,
+        "duration_ms": 25377.4
+      },
+      "finished_at": "2026-12-17T10:55:41Z"
+    }
+  },
+  "registered_at": "2026-12-17T05:52:07Z",
+  "near_misses": [
+    "tsmom28:SOLUSDT",
+    "ema20_100:ETHUSDT",
+    "ema20_100:BTCUSDT"
+  ],
+  "finished_at": "2026-12-17T05:59:50Z",
+  "rejudged_v21": true,
+  "treatments_started_at": "2026-12-17T10:54:25Z",
+  "near_miss_amendment": {
+    "at": "2026-12-17T10:54:25Z",
+    "keys": [
+      "tsmom28:SOLUSDT",
+      "ema20_100:BTCUSDT",
+      "ema20_100:ETHUSDT"
+    ],
+    "text": "Protocol v2.1 added gate E6 (at least 30 distinct look-alikes) after the library results were known. The registered near-miss rule counts five gates; it is applied over all six, so tsmom28:SOLUSDT, ema20_100:BTCUSDT, ema20_100:ETHUSDT became near-misses only because E6 now fails, and were sent to the Strategy Doctor. This extension was decided after the results were known."
+  },
+  "treatments_finished_at": "2026-12-17T10:55:41Z"
+}

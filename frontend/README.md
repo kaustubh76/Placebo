@@ -1,0 +1,162 @@
+# PLACEBO frontend — the chamber
+
+A motion-first UI for PLACEBO. One stage, three acts, and one rail that persists through all of
+them:
+
+1. **Idle**: a headline, the eight-gate flow rail with a travelling heartbeat, and a single
+   glass launch rail (specimen chips, expanding editor, settings popover, launch control). Below
+   it sit a quiet docket of recent trials and the demo previews.
+2. **In session**: on launch the rail glides up and becomes the progress spine. The centre is a
+   phase theatre: one gate at a time, each with its own motion graphic driven by real SSE events.
+   These are the intake film strip, the time-travel checkpoint scan, source→language translation,
+   fidelity traces snapping together, the streaming placebo histogram, the random-null bell, the
+   threshold rails, and the verdict deliberation and stamp. Finished gates can be clicked for a
+   second look while the run continues.
+3. **Verdict + dossier**: the stamp travels from the stage into the hero. Below it come the
+   explanation, a six-column vital strip (point at a number for its definition), the final
+   histogram, the model-speed race and an evidence accordion. The rail stays on top as the
+   trial record: hover a gate for its finding, click it to open its evidence.
+
+## The flow model (`flow.ts`, `useDirector.ts`)
+
+- **Real order.** The rail reads left → right in the order the run's phases actually started.
+  The current backend runs intake → safety → translate → fidelity → …. Older trials recorded
+  translate-first still render correctly.
+- **Real outcomes.** Gate state does not come from `phase_done.ok` alone. A FAILED_SAFETY run
+  reports `ok:true, summary.pass:false`, so the rail shows Safety ✕. On UNTRIALABLE the last
+  gate shows as *stopped*. Gates that never ran are struck through, and a dashed jump carries
+  the line to the verdict.
+- **The director.** Real phases are lopsided: fidelity takes ~30 ms and statistics ~70 ms, while
+  safety and the placebo group take seconds. The director presents phases in start order:
+  - each gate gets a minimum beat on stage;
+  - a finished gate holds its conclusion briefly, and a failing gate holds longer;
+  - while Claude writes the explanation, the verdict act *deliberates*. Known criteria are
+    resolved, the others stay sealed, and they resolve when the verdict lands, followed by the
+    stamp;
+  - the dossier takes over only after the stamp has had its moment;
+  - after a mid-run reload it rewinds quickly to "now" (telemetry shows *catching up*).
+
+## What a scene may show
+
+A scene shows only what is actually known at that moment:
+
+- **Live runs.** The Translate scene shows the user's real source next to empty slots while Claude
+  writes the rules. It never shows a guessed translation. The Backtest scene marks the strategy
+  as "placed with the verdict", because the nulls aren't streamed. The Safety sweep pulses while
+  it runs, and a ✓ appears only once the phase has passed.
+- **Demo and replay.** These already hold the final report (`run.preview`). Each scene can read
+  its own phase's output: the translated rules and Claude's assumptions, the real 256 random-entry
+  nulls with the strategy at its true position, and the actual failing checkpoints or static
+  violation. Statistics stay sealed until the verdict.
+- **Could not run is not failed.** A sandbox timeout or crash marks the gate *stopped* (neutral),
+  not ✕. The evidence says "could not run — this is not a safety failure".
+- **Unverifiable fidelity.** A plain-English source has nothing executable to compare, so the
+  rail shows a neutral ring instead of ✓.
+- **Claude's assumptions.** For plain-English strategies they lead the dossier ("read as …"),
+  with a link to the full translation.
+- **The offending line.** On FAILED SAFETY, when the page holds the source (a run started in
+  this tab), the stage and the dossier show the offending line in context.
+
+## Replay
+
+Any finished trial can be watched again. Use **▶ replay the run** on the dossier, **▶ replay**
+on a ledger row, or open `/trial/<id>?replay=1` (shareable). The replay fetches the trial's
+recorded events (the SSE endpoint replays history and closes for finished trials) and
+compresses long waits so a ~35 s run plays in ~20 s. It then plays them through the same stage.
+"skip to result" jumps straight to the dossier. No backend change was needed.
+
+## Run it
+
+```bash
+# from Placebo/ — the backend serves the built app at http://127.0.0.1:8000
+.venv/bin/uvicorn backend.app:app --port 8000
+
+# from Placebo/frontend/ — build once (or after any change)
+npm install
+npm run build
+```
+
+`vite.config.ts` pins the build to `dist/index.html` + `dist/assets/app.js`, which is what
+`backend/app.py` serves (`/assets` is mounted from `dist/assets`; `/trial/<id>` gets OG tags
+injected into the built HTML).
+
+### Iterate with hot reload
+
+```bash
+# terminal 1 — API on :8000
+.venv/bin/uvicorn backend.app:app --reload --port 8000
+
+# terminal 2 — Vite dev server on :5173, /api proxied to :8000
+cd frontend && npm run dev
+```
+
+## Demo preview (no model calls)
+
+`/?demo=approved`, `/?demo=no_better`, `/?demo=failed_safety`, `/?demo=untrialable`, or the
+preview row under the docket. Demo scripts mirror the real event shapes, including the order,
+the near-instant gates, the early-exit verdict without a verdict phase, and
+`ok:true, pass:false` on a safety failure. They play through the same stage, carry an amber
+`demo` pill, never touch the API and are never saved.
+
+## Behaviour worth knowing
+
+- A live trial is re-attached from `localStorage` (`placebo.activeTrial`) on reload. A trial
+  that has already finished is not re-opened on `/`; its permalink still works.
+- The SSE stream is closed by the client on the terminal `verdict`/`error` event. The report is
+  then fetched with a short retry, because the backend stores the report just after emitting the
+  verdict.
+- Claude's explanation is shown with long floats rounded (`-3.4386929300545876` → `−3.44`,
+  `4.65e-10` → `≈ 0`). The raw report JSON keeps full precision.
+- The placebo histogram uses a robust domain (Tukey fences around the bulk, always including the
+  candidate). Stray siblings are counted at the edges instead of squashing the chart. The
+  candidate is not counted as a sibling.
+- Form settings persist in `localStorage`. `⌘/Ctrl+Enter` launches and `Esc` closes the settings
+  popover.
+- Every animation honours `prefers-reduced-motion`: there are no travelling pulses, shorter
+  beats and the same end states.
+- The tab title follows the chamber (`● Safety · 2/8`, `🟡 No better than placebo · 102/129`).
+  A verdict that lands in a background tab is flagged `✓ verdict ready` until the tab is seen.
+- Keyboard: the rail's gates are one group. ← / → move between gates and Enter opens one (on the
+  dossier) or takes a second look (mid-run). Esc returns to the live gate.
+- Replays give content-heavy gates a longer beat (translation with assumptions, real nulls). A
+  replay of a slow English trial is therefore not much shorter than the run itself.
+
+## Stack
+
+React 19 + TypeScript + Vite, and [`motion`](https://motion.dev) (framer-motion) for springs,
+`AnimatePresence`, shared layout and number animation. There are no chart or UI libraries: the
+histogram and every scene are hand-built SVG/CSS driven by the real report data.
+
+## Layout
+
+```
+src/
+  App.tsx              routes: /  /trial/:id  /scoreboard  /system
+  router.ts            tiny History-API router
+  api.ts / types.ts    typed fetch wrappers (+ recorded events) and report/event shapes
+  trialState.ts        SSE event reducer + run state (start order, restored, replay)
+  flow.ts              real gate order, gate outcomes, findings, gate → evidence map
+  useDirector.ts       presentation timeline: dwell, holds, deliberation, hand-off
+  useTrialRunner.ts    live SSE, demo + replay playback, skip, re-attach
+  replay.ts            recorded run → compressed script
+  demo.ts              synthetic event scripts for the four verdicts
+  prose.ts             explanation tidying + number/verdict emphasis
+  motion.ts            easing, spring and variant tokens
+  format.ts / hooks.ts formatting, typewriter, clock, toast bus
+  styles.css           the whole visual system
+  components/
+    Chamber.tsx        the persistent rail + idle / session / result composition
+    Shell.tsx          top strip (brand, nav, status, demo pill)
+    FlowRail.tsx       the eight-gate rail (idle heartbeat / session spine / trial record)
+    LaunchRail.tsx     intake: specimens, editor, settings popover, launch
+    DocketTicker.tsx   recent trials ticker
+    SessionStage.tsx   phase theatre, scene switch, gate peek
+    scenes/Scenes.tsx  Intake, Safety, Translate, Fidelity, Placebo, Null, Stats, Verdict
+    PlaceboHistogram.tsx  streaming / final histogram
+    ResultView.tsx     verdict hero + vitals + histogram + speed + evidence
+    SpeedRace.tsx      Nexus Ultra-fast vs Claude, as a race
+    Disclosure.tsx     quiet expand-in-place row (per-call speed numbers)
+    VerdictHero.tsx / VitalStrip.tsx / Evidence.tsx / ReportPanels.tsx
+    motion/Motion.tsx  Reveal, PathDraw, NumberTicker, seeded RNG
+  pages/               TrialPage, ReportPage, ScoreboardPage (ledger), SystemPage (instruments)
+```
