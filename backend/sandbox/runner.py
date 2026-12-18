@@ -3,6 +3,11 @@
 Preferred: Docker (no network, read-only root, 1 CPU, 512 MB, non-root).
 Fallback: macOS sandbox-exec (seatbelt) profile denying network and writes outside a temp dir,
 plus CPU limits and a wall-clock kill. AI output is never run here; only the user's pasted code.
+
+On platforms with neither Docker nor macOS seatbelt (e.g. Linux without Docker) the sandbox
+is *unavailable*: sandbox_mode() reports "unavailable" and run_python_batch raises SandboxError
+with a clear message instead of failing with an uncaught FileNotFoundError. DSL trials do not
+need this sandbox; Python-strategy trials do.
 """
 from __future__ import annotations
 
@@ -46,21 +51,44 @@ def docker_available() -> tuple[bool, str]:
     except Exception as exc:  # noqa: BLE001
         _DOCKER_STATE["reason"] = f"docker info failed: {exc}"
         return False, _DOCKER_STATE["reason"]
-    r = subprocess.run(["docker", "image", "inspect", DOCKER_IMAGE], capture_output=True)
-    if r.returncode != 0:
-        build = subprocess.run(
-            ["docker", "build", "-t", DOCKER_IMAGE, str(HERE)], capture_output=True, timeout=600)
-        if build.returncode != 0:
-            _DOCKER_STATE["reason"] = "docker build failed: " + build.stderr.decode()[-300:]
-            return False, _DOCKER_STATE["reason"]
+    try:
+        r = subprocess.run(["docker", "image", "inspect", DOCKER_IMAGE], capture_output=True)
+        if r.returncode != 0:
+            build = subprocess.run(
+                ["docker", "build", "-t", DOCKER_IMAGE, str(HERE)], capture_output=True, timeout=600)
+            if build.returncode != 0:
+                _DOCKER_STATE["reason"] = "docker build failed: " + build.stderr.decode()[-300:]
+                return False, _DOCKER_STATE["reason"]
+    except Exception as exc:  # noqa: BLE001
+        _DOCKER_STATE["reason"] = f"docker image check failed: {exc}"
+        return False, _DOCKER_STATE["reason"]
     _DOCKER_STATE["ok"] = True
     _DOCKER_STATE["reason"] = "ok"
     return True, "ok"
 
 
+def seatbelt_available() -> bool:
+    """True only where macOS sandbox-exec actually exists (never on Linux)."""
+    return sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists()
+
+
 def sandbox_mode() -> str:
+    """'docker', 'seatbelt', or 'unavailable' — never claim a sandbox we cannot run."""
     ok, _ = docker_available()
-    return "docker" if ok else "seatbelt"
+    if ok:
+        return "docker"
+    if seatbelt_available():
+        return "seatbelt"
+    return "unavailable"
+
+
+def sandbox_unavailable_reason() -> str:
+    ok, reason = docker_available()
+    if ok or seatbelt_available():
+        return "ok"
+    return (f"no Python sandbox on this platform ({sys.platform}): Docker is unavailable "
+            f"({reason}) and macOS seatbelt (sandbox-exec) is not present. "
+            "Start Docker to trial Python strategies; DSL trials do not need the sandbox.")
 
 
 def _write_workdir(work: Path, source: str, frames: list[pd.DataFrame]) -> None:
@@ -106,6 +134,8 @@ def run_python_batch(source: str, frames: list[pd.DataFrame],
     try:
         _write_workdir(work, source, frames)
         ok_docker, _ = docker_available()
+        if not ok_docker and not seatbelt_available():
+            raise SandboxError(sandbox_unavailable_reason())
         t0 = time.perf_counter()
         if ok_docker:
             cmd = [
@@ -121,6 +151,8 @@ def run_python_batch(source: str, frames: list[pd.DataFrame],
                 proc = subprocess.run(cmd, capture_output=True, timeout=timeout_s)
             except subprocess.TimeoutExpired:
                 raise SandboxError(f"sandbox timeout after {timeout_s:.0f}s") from None
+            except OSError as exc:
+                raise SandboxError(f"sandbox could not start: {exc}") from None
         else:
             profile = _seatbelt_profile(work)
             cmd = [
@@ -134,6 +166,8 @@ def run_python_batch(source: str, frames: list[pd.DataFrame],
                                       preexec_fn=_limits(timeout_s), cwd=str(work), env=env)
             except subprocess.TimeoutExpired:
                 raise SandboxError(f"sandbox timeout after {timeout_s:.0f}s") from None
+            except OSError as exc:
+                raise SandboxError(f"sandbox could not start: {exc}") from None
         duration_ms = (time.perf_counter() - t0) * 1000
         err_file = work / "error.json"
         if proc.returncode != 0:

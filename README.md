@@ -2,8 +2,15 @@
 
 **A control group for every AI trading strategy.**
 
-Paste any trading strategy — AI-written or your own (Python / Pine Script / plain English).
+Paste a trading strategy — AI-written or your own (Python / Pine Script / plain English).
 PLACEBO puts it on trial in about half a minute:
+
+> **Scope, honestly:** trials currently run on **BTC/ETH/SOL at 1h/4h/1d**. Other markets
+> (stocks, NIFTY/BankNifty, forex, gold), 5m/15m scalping, options, order-book and multi-asset
+> strategies are untrialable today and are refused clearly rather than approximated. For
+> plain-English and Pine inputs, Claude formalises the rules and every assumption is listed on
+> the report; fidelity is verifiable only for Python, so an English/Pine verdict applies to the
+> formalised interpretation, not to the original vague claim. See [`ROBUSTNESS.md`](ROBUSTNESS.md).
 
 1. **Translate** the strategy into a safe, causal strategy language (Claude).
 2. **Fidelity gate** — for Python, prove the translation matches the original on the same data.
@@ -42,13 +49,15 @@ Then, on every finished trial:
 
 ## Quick start
 
-Requirements: Python 3.11, Node 20+, Docker Desktop (for the sandbox; the runner falls back to a
-macOS seatbelt sandbox if Docker is unavailable), and the `claude` CLI on PATH for the Claude calls.
+Requirements: Python 3.11+, Node 20+, Docker (for the Python sandbox; on macOS the runner falls
+back to the seatbelt sandbox if Docker is unavailable — on Linux without Docker, Python-strategy
+trials report the sandbox as unavailable instead of failing obscurely, while DSL trials still
+run), and the `claude` CLI on PATH for the Claude calls.
 
 ```bash
 cd placebo
-uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python \
-    fastapi uvicorn httpx pandas numpy scipy pyarrow jsonschema pytest pytest-asyncio
+uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+# (pinned direct dependencies; plain pip works too: .venv/bin/pip install -r requirements.txt)
 
 # 1) Market data (Binance public klines -> data/klines/*.parquet; ~1 min)
 .venv/bin/python data/fetch_klines.py
@@ -56,7 +65,7 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python \
 # 2) Build the frontend
 cd frontend && npm install && npm run build && cd ..
 
-# 3) Sandbox image (optional if Docker is running; otherwise seatbelt fallback)
+# 3) Sandbox image (needed for Python strategies unless on macOS seatbelt fallback)
 docker build -t placebo-sandbox backend/sandbox
 
 # 4) Run the server
@@ -108,20 +117,25 @@ exit leaves (`stop_loss_pct`, `take_profit_pct`, `trailing_stop_pct`, `max_hold_
 `atr_trail`). `src` may be a price
 column or an earlier feature; `rsi`/`atr` support `wilder|sma|ema` smoothing; `min_periods`,
 `ddof` and `signal_lag` let the translator match common pandas idioms exactly. The full
-grammar and semantics are in `PROTOCOL.md` and `backend/dsl/schema.json`.
+grammar and semantics are in `PROTOCOL.md` and `backend/dsl/schema.json`. Note the exit
+semantics: `stop_loss_pct` / `take_profit_pct` / `trailing_stop_pct` are evaluated on bar
+**closes** and filled at the next bar's open — an intrabar wick through a stop does not exit
+the trade. That differs from live intrabar stop/target checking, so backtest and live results
+can diverge on wicky bars; it is documented and tested rather than hidden.
 
 ## Protocol
 
 Thresholds, formulas and every pre-registered decision are in [`PROTOCOL.md`](PROTOCOL.md).
 Summary:
 
-Protocol **v2** (two-arm design, registered 2026-12-16 before any v2 corpus trial; changelog in PROTOCOL.md):
+Protocol **v2.1** (two-arm design, registered 2026-12-16; gate E6 added 2026-12-17 — see the
+amendment note in PROTOCOL.md):
 
 | Verdict | Rule |
 |---|---|
 | ⚪ UNTRIALABLE | unsupported construct, sandbox failure, or fidelity gate failed |
 | 🔴 FAILED SAFETY | time-travel difference at any checkpoint, or fill-timing violation |
-| 🟢 APPROVED | **E1** beats ≥ 95% of random timing with the same exposure **and** **E2** DSR ≥ 0.95 (N = look-alikes + lineage tries) **and** **E3** beats ≥ 50% of random timing on the holdout (≥ 3 trades) **and** **E4** ≥ 30 trades **and** **E5** ≥ 50% of look-alikes share the edge *or* it beats 95% of them |
+| 🟢 APPROVED | **E1** beats ≥ 95% of random timing with the same exposure **and** **E2** DSR ≥ 0.95 (N = look-alikes + lineage tries) **and** **E3** beats ≥ 50% of random timing on the holdout (≥ 3 trades) **and** **E4** ≥ 30 trades **and** **E5** ≥ 50% of look-alikes share the edge *or* it beats 95% of them **and** **E6** ≥ 30 distinct look-alikes survive de-duplication |
 | 🟡 NO BETTER THAN PLACEBO | everything else — always with one specific diagnosis |
 
 ## API
@@ -148,7 +162,7 @@ backend/
   app.py              FastAPI + SSE + static frontend + OG preview
   orchestrator.py     trial state machine + event bus
   pipeline.py         intake → safety → translate → fidelity → placebo → random-timing arm → stats → diagnose → verdict
-  verdict.py          pre-registered gates E1–E5, diagnosis priority, deterministic fallback summary
+  verdict.py          pre-registered gates E1–E6, diagnosis priority, deterministic fallback summary
   findings.py         ranked, number-backed findings + treatment codes + number-grounding check
   doctor.py           Strategy Doctor: Ultra-fast treatments, train/validation/sealed-holdout selection
   live/feed.py        Binance public closed klines (no keys) joined to the cached history
@@ -163,7 +177,8 @@ backend/
   dsl/paths.py        manifest path resolver / sampler
   engine/backtest.py  vectorised next-open backtest, fees + slippage, daily returns
   safety/timetravel.py time-travel test + static AST fill-timing / look-ahead flags
-  sandbox/            Docker runner (no network, read-only, 1 CPU, 512 MB) + seatbelt fallback
+  sandbox/            Docker runner (no network, read-only, 1 CPU, 512 MB) + macOS seatbelt fallback;
+                   reports 'unavailable' honestly where neither can run
   stats/              rank, DSR, PBO (CSCV), random-timing arm (exact vectorised), edge diagnostics, sizing bootstrap
   placebo/            sibling generation, canonical dedupe, manifest sampling
 data/                 fetch_klines.py, loader.py, klines/ (parquet, gitignored)
@@ -217,7 +232,13 @@ v2 adds: the random-timing arm (held positions, exposure matching, exact equalit
 evaluator with the engine), the gap policy, the gate/diagnosis decision table, findings and the
 number-grounding check, strategy-language trials and the lineage N, the Strategy Doctor's selection
 protocol, the outcome/sizing bootstrap, the live-feed parser/refresh (mocked HTTP) and the forward
-snapshot's causality (61 tests).
+snapshot's causality, plus robustness tests for sandbox availability/health honesty and
+close-only exit semantics. The suite is hermetic: no API keys, no network, no cached klines
+required (74 tests at last local run, 18 Dec 2026). A CI workflow (pytest with pinned
+dependencies on Python 3.11 plus the frontend build on push/PR) is prepared in the robustness
+PR description; it still needs to be added as `.github/workflows/ci.yml` by the repo owner,
+because the GitHub App integration used for that PR lacks workflows permission — until that
+file lands and runs green on GitHub, CI should not be claimed as active.
 
 ## Credits and prior work
 

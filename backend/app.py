@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from backend import config, store
 from backend.models.client import ROUTER_STATS, claude_backend
 from backend.orchestrator import bus, submit_trial
-from backend.sandbox.runner import docker_available, sandbox_mode
+from backend.sandbox.runner import docker_available, sandbox_mode, sandbox_unavailable_reason
 
 MAX_SOURCE_CHARS = 50_000
 
@@ -450,7 +450,9 @@ async def health():
             config.CLAUDE_MODEL if claude_backend() == "nexus" and config.CLAUDE_MODEL
             else (f"claude-cli:{config.CLAUDE_CLI_MODEL}" if claude_backend() == "cli"
                   else config.ANTHROPIC_MODEL)),
-        "sandbox_mode": "docker" if ok_docker else "seatbelt", "docker_reason": reason,
+        "sandbox_mode": sandbox_mode(), "docker_reason": reason,
+        "sandbox_available": sandbox_mode() != "unavailable",
+        "sandbox_reason": sandbox_unavailable_reason(),
         "router": ROUTER_STATS, "daily_output_tokens": store.daily_output_tokens(),
         "protocol_version": config.PROTOCOL_VERSION,
         "live_feed": _feed_stats(),
