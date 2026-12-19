@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.." || exit 2
 
 DEADLINE_UTC="2026-12-21T07:59:00Z"   # Fireworks Ultra-fast Buildathon submission deadline
 REPO="kaustubh76/Placebo"
+LIVE_URL="${PLACEBO_LIVE_URL:-https://placebo-trials.onrender.com}"   # hosted copy (Render)
 FAST=0
 [ "${1:-}" = "--fast" ] && FAST=1
 
@@ -77,6 +78,23 @@ if command -v gh >/dev/null 2>&1; then
 else
   warn "gh CLI not installed: CI status and visibility not checked"
 fi
+
+section "Live site"
+# the free plan sleeps after 15 idle minutes; the first request can take about a minute to wake it
+health=$(curl -s -m 90 "$LIVE_URL/api/health" 2>/dev/null)
+live=$(printf '%s' "$health" | "$PY" -c "
+import json, sys
+try:
+    h = json.load(sys.stdin)
+except Exception:
+    print('down'); raise SystemExit
+data = h.get('data_available') or {}
+print('ok' if h.get('status') == 'ok' and h.get('protocol_version') == 2.1 and data and all(data.values())
+      else 'degraded protocol=%s data=%d/%d' % (h.get('protocol_version'), sum(data.values()), len(data)))
+" 2>/dev/null)
+if [ "$live" = "ok" ]; then pass "$LIVE_URL is up (protocol 2.1, all market data present)"
+elif [ -z "$live" ] || [ "$live" = "down" ]; then fail "$LIVE_URL did not answer /api/health within 90 s"
+else fail "$LIVE_URL answers but is $live"; fi
 
 section "Deadline"
 left=$("$PY" -c "

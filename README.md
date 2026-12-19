@@ -5,6 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 · Built for the Fireworks Ultra-fast Buildathon · Protocol [v2.1](PROTOCOL.md)
 
+**Live:** <https://placebo-trials.onrender.com>: a hosted copy that runs strategy-language trials
+([what it does and doesn't do](#hosted-copy)).
+
 AI makes impressive backtests cheap. PLACEBO tells you whether a strategy's edge is real, or whether
 the same idea with random timing, or any of its AI-generated look-alikes, would have done just as well.
 
@@ -132,6 +135,30 @@ automatically and never committed):
 | `PLACEBO_N_SIBLINGS` | Placebo siblings per trial (default 128) |
 | `PLACEBO_SEED` | Trial seed (default 42) |
 | `PLACEBO_TRIAL_TOKEN_CAP` / `PLACEBO_DAILY_TOKEN_CAP` | Budget guard in output tokens (default 250K / 2M) |
+| `PLACEBO_DATA_DIR` | Where the market data and the database live (default `data/`) |
+| `PLACEBO_HOSTED` | `1` for a public copy: per-visitor limits, and the trial list shows public trials only |
+
+## Hosted copy
+
+<https://placebo-trials.onrender.com> runs the same code from one Docker image (`Dockerfile`) on
+Render's free plan in Singapore (Binance's market data refuses Render's Frankfurt and US addresses).
+
+- **Strategy-language trials run live:** the library's classics, the two strategy-language
+  examples on the home page, or any rule file you paste. Python, Pine and plain English need Claude
+  to translate them; the hosted copy has no Claude key, so it refuses them up front (no model call)
+  and the home page opens the recorded runs of those examples instead. Run PLACEBO locally for
+  translation.
+- **Limits per visitor:** 6 trials, 3 Strategy Doctor runs and 20 forward enrolments or sizings per
+  hour; at most 2 trials run at once; the daily token cap still applies. Private trials are not
+  listed for other visitors.
+- **Starting data:** the image carries the cached market data and a copy of the local database,
+  pruned by `scripts/make_seed.py` to public trials and the repo's own corpus (private pastes are
+  dropped; it refuses anything that looks like a secret or an email address). The free plan has no
+  disk, so a restart returns to that showcase; it also sleeps after 15 idle minutes, and the first
+  visit after that takes about a minute.
+- **Deploying:** `scripts/deploy_render.sh` builds the image from the last commit only (never the
+  working tree), pushes it to Docker Hub and deploys it (`RENDER_SERVICE=<service id>`); the
+  Fireworks key is a Render secret file, never part of the image.
 
 ## Model settings (from the measured T1–T8 harness)
 
@@ -317,20 +344,23 @@ number-grounding check, strategy-language trials and the lineage N, the Strategy
 protocol, the outcome/sizing bootstrap, the live-feed parser/refresh (mocked HTTP) and the forward
 snapshot's causality. v2.1 adds gate E6, the library merge, current-protocol near-miss picking and
 the treated-child manifest; the robustness tests pin sandbox availability/health honesty and
-close-only exit semantics. The claim layer adds:
+close-only exit semantics. The hosted copy adds the no-translation refusal, the per-visitor
+limits, the public-only list, its examples and the sandbox failing closed off macOS. The claim
+layer adds:
 - intrabar parity with the engine, bit for bit;
 - wick and gap fills, causality under truncation;
 - Pine flags and transplant false positives;
 - break-even tries bracketing the threshold;
-- the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict.
+- the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict;
+- a hosted claim check counted only when it re-runs a strategy.
 
-The suite is hermetic: no API keys, no network, no cached klines (123 tests).
+The suite is hermetic: no API keys, no network, no cached klines (130 tests).
 
 CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
 build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so
 no green CI run exists yet; the local runs above are the evidence. Before submitting,
 `scripts/check_submission.sh` checks everything in one go: required files, a secret scan, tests, the
-frontend build, pushed state, CI status, repo visibility and the time left.
+frontend build, pushed state, CI status, the live site, repo visibility and the time left.
 
 ## Credits and prior work
 
