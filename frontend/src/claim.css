@@ -476,3 +476,23 @@
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.045);
 }
+
+/* chamber v15: on phones a plain specimen chip is 25px tall and a feed chip (with its claim hook)
+   27px; each row's placeholder matches its own chips, so the editor does not move when the examples
+   arrive */
+@media (max-width: 640px) {
+  .specimen-skel {
+    height: 25px;
+  }
+  .launch-feed .specimen-skel {
+    height: 27px;
+  }
+}
+
+/* chamber v15: white on --blue is 3.23:1; the compare button uses a darker blue that clears 4.5:1 */
+.cl-go {
+  background: #3a68cf;
+}
+.cl-go:hover:not(:disabled) {
+  background: #3563c8;
+}

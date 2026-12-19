@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { getExamples, getHealth, knownExamples } from "../api";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BOOT_TRANSLATION_OFF, getExamples, getHealth, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
 import { exampleHook } from "../components/ClaimPanels";
 import { DocketTicker } from "../components/DocketTicker";
@@ -28,7 +28,8 @@ export function TrialPage() {
   // deep links: /?example=<id> loads a strategy (and its claim); /?claim=1 opens the claim fields
   const [preselect] = useState<string | null>(() => query.get("example"));
   const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
-  const [translationOff, setTranslationOff] = useState(false);
+  // known from the first paint when the backend wrote the boot flag into the page (hosted copies)
+  const [translationOff, setTranslationOff] = useState(BOOT_TRANSLATION_OFF);
   const booted = useRef(false);
 
   useEffect(() => {
@@ -63,21 +64,27 @@ export function TrialPage() {
     // recorded changes only when the example list arrives
   }, [preselect, recorded.length]);
 
+  // /?demo=<kind> on arrival starts the preview before the first paint, so the idle hero never
+  // flashes and is then replaced by the stage
+  useLayoutEffect(() => {
+    if (booted.current) return;
+    const demo = query.get("demo");
+    if (demo && DEMO_SET.has(demo as DemoKind)) {
+      booted.current = true;
+      runDemo(demo as DemoKind);
+    }
+  }, [query, runDemo]);
+
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
-    const demo = query.get("demo");
-    if (demo && DEMO_SET.has(demo as DemoKind)) {
-      runDemo(demo as DemoKind);
-      return;
-    }
     try {
       const saved = localStorage.getItem(ACTIVE_KEY);
       if (saved) void attach(saved, { onlyIfRunning: true });
     } catch {
       /* storage unavailable */
     }
-  }, [attach, query, runDemo]);
+  }, [attach]);
 
   useEffect(() => {
     if (run.status === "done" || run.status === "failed") setRefreshKey((k) => k + 1);
@@ -140,6 +147,7 @@ export function TrialPage() {
                 error={run.status === "idle" ? run.error : null}
                 preselect={preselect}
                 openClaimSignal={claimSignal}
+                translationOff={translationOff}
                 onSubmit={(spec) => {
                   setLastSource(spec.source);
                   setLastClaim(spec.claim ?? null);

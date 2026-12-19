@@ -24,6 +24,19 @@ export class ApiError extends Error {
 
 export const UNREACHABLE = "Cannot reach the PLACEBO API. Is the backend running?";
 
+/** Facts the backend writes into the served page (backend/app.py `_boot_flags`), known before the
+ *  first paint so a hosted copy shows its note and hint without waiting for /api/health. */
+declare global {
+  interface Window {
+    PLACEBO_HOSTED?: number;
+    PLACEBO_TRANSLATION_OFF?: number;
+    PLACEBO_FEED?: number;
+  }
+}
+export const BOOT_TRANSLATION_OFF = typeof window !== "undefined" && window.PLACEBO_TRANSLATION_OFF === 1;
+/** false only when the server said at first paint that no example carries a claim (no feed row to reserve) */
+export const BOOT_HAS_FEED = typeof window === "undefined" || window.PLACEBO_FEED !== 0;
+
 /** The server's own limit on pasted source (backend/app.py MAX_SOURCE_CHARS). */
 export const MAX_SOURCE_CHARS = 50_000;
 

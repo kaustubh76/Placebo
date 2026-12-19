@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { MAX_SOURCE_CHARS, getHealth } from "../api";
+import { BOOT_HAS_FEED, MAX_SOURCE_CHARS, getHealth } from "../api";
 import { detectFormat, scopeWarning } from "../format";
 import type { ClaimSpec, ExampleStrategy, TrialSpec } from "../types";
 import { ClaimInput, claimToSend, exampleHook } from "./ClaimPanels";
@@ -98,6 +98,7 @@ export function LaunchRail({
   onSubmit,
   preselect = null,
   openClaimSignal = 0,
+  translationOff = false,
 }: {
   examples: ExampleStrategy[];
   busy: boolean;
@@ -107,6 +108,8 @@ export function LaunchRail({
   preselect?: string | null;
   /** bump to open the claim fields (deep link /?claim=1, "put its claim on trial" prompts) */
   openClaimSignal?: number;
+  /** a hosted copy without Claude translation: Python, Pine and English pastes are refused */
+  translationOff?: boolean;
 }) {
   const reduce = useReducedMotion();
   // reel-style examples carry the post's claim: they get their own row with the claim as the hook
@@ -262,7 +265,9 @@ export function LaunchRail({
     >
       {/* both rows render from the first paint (one scrolling line, placeholders while loading):
           the launcher keeps its height when the examples arrive, so nothing below it jumps */}
-      {(feed.length > 0 || loading) && (
+      {/* reserve the feed row only when the server said at first paint that a feed exists: a hosted
+          copy without claim examples would otherwise lose the row and jump when the list arrives */}
+      {(feed.length > 0 || (loading && BOOT_HAS_FEED)) && (
         <div className="launch-specimens launch-feed" role="group" aria-label="Claims from strategy posts" aria-busy={loading}>
           <span className="micro launch-try">from the feed</span>
           {loading && [86, 128, 124].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)}
@@ -302,7 +307,10 @@ export function LaunchRail({
         ))}
       </div>
       <div className="launch-hint micro" aria-live="polite">
-        {hint || "or paste your own — Python, Pine Script, or plain English"}
+        {hint ||
+          (translationOff
+            ? "or paste strategy language (JSON) — Python, Pine and English need translation, off on this hosted copy"
+            : "or paste your own — Python, Pine Script, or plain English")}
       </div>
 
       <motion.div layout={!reduce} className="launch-editor">

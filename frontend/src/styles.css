@@ -7397,3 +7397,13 @@ p.micro,
     align-content: start;
   }
 }
+
+/* ================================================================ chamber v15: claim on trial */
+
+/* the trial-link inside the lineage note sits in a paragraph of faint text: underline it so it is
+   distinguished by more than colour (axe link-in-text-block) */
+.lineage-note .text-btn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}

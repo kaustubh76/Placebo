@@ -126,3 +126,23 @@ def test_data_dir_override(tmp_path):
         [sys.executable, "-c", "from backend import config as c; print(c.KLINES_DIR); print(c.DB_PATH)"],
         cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.split()
     assert out == [str(tmp_path / "disk" / "klines"), str(tmp_path / "disk" / "placebo.sqlite")]
+
+
+def test_boot_flags_in_served_page(hosted, tmp_path, monkeypatch):
+    """The served page carries first-paint facts (hosted, translation off, feed examples present)
+    so the hosted note, the launch hint and the feed row never jump in after the API answers."""
+    c, _ = hosted
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!DOCTYPE html><html><head><title>x</title></head><body></body></html>")
+    monkeypatch.setattr(app_mod, "_DIST", dist)
+    page = c.get("/").text
+    assert "window.PLACEBO_HOSTED=1;window.PLACEBO_TRANSLATION_OFF=1;window.PLACEBO_FEED=0</script>" in page
+    # a claim-carrying example turns the feed flag on
+    monkeypatch.setattr(app_mod, "_examples_list", lambda: [{"id": "reel", "claim": {"metric": "total_return_pct", "value": 44.54}}])
+    assert "window.PLACEBO_FEED=1</script>" in app_mod._boot_flags()
+    # a trial page's link preview carries the flags too
+    store.create_trial("boot00000001", {"source": "x", "format": "dsl", "asset": "BTCUSDT", "timeframe": "1d"})
+    store.finish_trial("boot00000001", {"verdict": {"code": "APPROVED", "label": "Approved"}, "stats": {}})
+    trial_page = c.get("/trial/boot00000001").text
+    assert "window.PLACEBO_HOSTED=1" in trial_page and 'property="og:title"' in trial_page
