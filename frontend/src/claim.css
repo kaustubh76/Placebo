@@ -448,3 +448,31 @@
     display: none;
   }
 }
+
+/* ---- launch rail: rows keep one line and one height from the first paint ---- */
+.launch-feed,
+.launch-try-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: 27px;
+  align-items: center;
+}
+.launch-feed::-webkit-scrollbar,
+.launch-try-row::-webkit-scrollbar {
+  display: none;
+}
+.launch-feed > .specimen,
+.launch-try-row > .specimen,
+.launch-feed > .micro,
+.launch-try-row > .micro {
+  flex: none;
+}
+/* placeholder chip while /api/examples is on its way: same height as a specimen */
+.specimen-skel {
+  display: inline-block;
+  flex: none;
+  height: 27px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.045);
+}

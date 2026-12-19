@@ -112,6 +112,8 @@ export function LaunchRail({
   // reel-style examples carry the post's claim: they get their own row with the claim as the hook
   const feed = useMemo(() => examples.filter((e) => !!e.claim?.metric), [examples]);
   const codeExamples = useMemo(() => examples.filter((e) => !e.claim?.metric), [examples]);
+  // first visit: the example list is still loading; both rows keep their height with placeholders
+  const loading = examples.length === 0;
   const [form, setForm] = useState<FormState>(loadForm);
   const [focused, setFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -258,9 +260,12 @@ export function LaunchRail({
       transition={{ type: "spring", stiffness: 220, damping: 28 }}
       className={`launch ${expanded ? "expanded" : ""}`}
     >
-      {feed.length > 0 && (
-        <div className="launch-specimens launch-feed" role="group" aria-label="Claims from strategy posts">
+      {/* both rows render from the first paint (one scrolling line, placeholders while loading):
+          the launcher keeps its height when the examples arrive, so nothing below it jumps */}
+      {(feed.length > 0 || loading) && (
+        <div className="launch-specimens launch-feed" role="group" aria-label="Claims from strategy posts" aria-busy={loading}>
           <span className="micro launch-try">from the feed</span>
+          {loading && [86, 128, 124].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)}
           {feed.map((ex) => (
             <button
               key={ex.id}
@@ -278,8 +283,9 @@ export function LaunchRail({
           ))}
         </div>
       )}
-      <div className="launch-specimens">
-        {codeExamples.length > 0 && <span className="micro launch-try">try</span>}
+      <div className="launch-specimens launch-try-row" aria-busy={loading}>
+        {(codeExamples.length > 0 || loading) && <span className="micro launch-try">try</span>}
+        {loading && [112, 118, 110, 116].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)}
         {codeExamples.map((ex) => (
           <button
             key={ex.id}
