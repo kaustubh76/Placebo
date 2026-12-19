@@ -2,7 +2,6 @@
 
 **A control group for every AI trading strategy.**
 
-[![CI](https://github.com/kaustubh76/Placebo/actions/workflows/ci.yml/badge.svg)](https://github.com/kaustubh76/Placebo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 · Built for the Fireworks Ultra-fast Buildathon · Protocol [v2.1](PROTOCOL.md)
 

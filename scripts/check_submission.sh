@@ -60,14 +60,16 @@ else
 fi
 if command -v gh >/dev/null 2>&1; then
   head=$(git rev-parse HEAD)
-  run=$(gh run list -R "$REPO" --branch main --limit 1 --json headSha,status,conclusion \
-        --jq '.[0] | "\(.headSha) \(.status) \(.conclusion)"' 2>/dev/null)
+  run=$(gh run list -R "$REPO" --branch main --limit 1 --json headSha,status,conclusion,databaseId \
+        --jq '.[0] | "\(.headSha) \(.status) \(.conclusion) \(.databaseId)"' 2>/dev/null)
   set -- $run
   if [ -z "$run" ] || [ "$1" = "null" ]; then warn "no CI run found on main yet"
   elif [ "$1" != "$head" ]; then warn "latest CI run is for ${1:0:7}, not HEAD ${head:0:7} (push, then wait for CI)"
   elif [ "$2" != "completed" ]; then warn "CI on HEAD is still $2"
   elif [ "${3:-}" = "success" ]; then pass "CI is green on HEAD ${head:0:7}"
-  else fail "CI on HEAD ended: ${3:-unknown} (gh run view -R $REPO)"; fi
+  elif [ "$(gh run view "${4:-0}" -R "$REPO" --json jobs --jq '[.jobs[].steps | length] | add' 2>/dev/null)" = "0" ]; then
+    warn "CI on HEAD never started: GitHub refused the jobs (billing / spending limit on private repos); local tests above are the check"
+  else fail "CI on HEAD ended: ${3:-unknown} (gh run view ${4:-} -R $REPO --log-failed)"; fi
   vis=$(gh repo view "$REPO" --json visibility --jq .visibility 2>/dev/null)
   if [ "$vis" = "PUBLIC" ]; then pass "repo is public"
   elif [ -n "$vis" ]; then warn "repo is $vis: judges cannot open it until it is public (gh repo edit $REPO --visibility public --accept-visibility-change-consequences)"
