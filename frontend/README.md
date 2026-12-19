@@ -144,10 +144,12 @@ src/
   motion.ts            easing, spring and variant tokens
   format.ts / hooks.ts formatting, typewriter, clock, toast bus
   styles.css           the whole visual system
+  fonts.css            self-hosted Instrument Serif + Geist / Geist Mono (latin), with
+                       metric-matched local fallbacks so a font swap moves nothing
   components/
     Chamber.tsx        the persistent rail + idle / session / result composition
     Shell.tsx          top strip (brand, nav, status, demo pill)
-    FlowRail.tsx       the eight-gate rail (idle heartbeat / session spine / trial record)
+    FlowRail.tsx       the eight-gate rail (idle vital-sign trace / session spine / trial record)
     LaunchRail.tsx     intake: specimens, editor, settings popover, launch
     DocketTicker.tsx   recent trials ticker
     SessionStage.tsx   phase theatre, scene switch, gate peek

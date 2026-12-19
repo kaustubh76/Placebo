@@ -240,6 +240,7 @@ export function Chamber({
             run={mode === "idle" ? undefined : run}
             shown={director.shown}
             peek={peek}
+            hovered={mode === "idle" ? hovered : null}
             onGate={mode === "idle" ? undefined : onGate}
             onHover={mode === "result" || mode === "idle" ? setHovered : undefined}
           />

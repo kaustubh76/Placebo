@@ -477,15 +477,14 @@
   background: rgba(255, 255, 255, 0.045);
 }
 
-/* chamber v15: on phones a plain specimen chip is 25px tall and a feed chip (with its claim hook)
-   27px; each row's placeholder matches its own chips, so the editor does not move when the examples
-   arrive */
+/* chamber v15: on phones each row's placeholder matches its own chips, so the editor does not move
+   when the examples arrive (v16: Geist makes the plain chip 26px and the feed chip 29px) */
 @media (max-width: 640px) {
   .specimen-skel {
-    height: 25px;
+    height: 26px;
   }
   .launch-feed .specimen-skel {
-    height: 27px;
+    height: 29px;
   }
 }
 

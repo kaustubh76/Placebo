@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PHASE_META, PHASE_ORDER, VERDICT_META } from "../format";
 import type { PhaseName } from "../format";
 import { outcomesFor, runOrder, type GateOutcome } from "../flow";
@@ -117,6 +118,86 @@ function StateGlyph({ name, state }: { name: PhaseName; state: GateOutcome }) {
 
 type RailMode = "idle" | "session" | "result";
 
+/* ---------------------------------------------------------------- the home trace */
+
+/** One monitor beat, centred on cx and standing on the baseline: a small P wave, the QRS spike and
+ *  a T wave. `hw` is half the beat's width, so phones get a narrower beat. */
+function beatPath(cx: number, amp: number, hw: number, base: number): string {
+  const k = hw / 17;
+  const pts: [number, number][] = [
+    [-17, 0], [-12.5, 0], [-11, -2.2], [-9.5, 0], [-7.5, 0], [-5.5, 3], [-3.4, -amp], [-1.6, amp * 0.52], [0.4, 0],
+    [4.5, 0], [8, -3.2], [12, 0], [17, 0],
+  ];
+  return pts.map(([dx, dy], i) => `${i ? "L" : "M"}${(cx + dx * k).toFixed(1)} ${(base + dy).toFixed(1)}`).join(" ");
+}
+
+const TRACE_BASE = 19; // the rail line's y inside the track (rail-base sits at top: 19px)
+
+/** The idle rail: a flat monitor line with one beat at each gate. It draws itself once on arrival
+ *  (left to right, one beat after another), a soft scan crosses it, and when a trial starts it
+ *  flattens into the line the live rail runs on. */
+function TraceLine({ order, hovered, reduce }: { order: PhaseName[]; hovered: PhaseName | null; reduce: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setW(Math.round(el.getBoundingClientRect().width));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const hw = w > 0 && w < 420 ? 12 : 17;
+  const beats = w
+    ? order.map((name, i) => {
+        const cx = (i / (order.length - 1)) * w;
+        return {
+          name,
+          d: beatPath(cx, i === order.length - 1 ? 16 : 11, hw, TRACE_BASE),
+          delay: (cx / w) * 1.1 + 0.2,
+        };
+      })
+    : [];
+  return (
+    <motion.div
+      ref={ref}
+      className="trace"
+      aria-hidden="true"
+      initial={false}
+      exit={reduce ? { opacity: 0 } : { scaleY: 0, opacity: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }}
+      style={{ transformOrigin: `50% ${TRACE_BASE}px` }}
+    >
+      {!reduce && <span className="trace-sweep" />}
+      {w > 0 && (
+        <svg className="trace-svg" width={w} height={44} viewBox={`0 0 ${w} 44`} aria-hidden="true">
+          <motion.path
+            className="trace-base"
+            d={`M0 ${TRACE_BASE} H${w}`}
+            initial={reduce ? false : { pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: reduce ? 0 : 1.25, ease: [0.22, 1, 0.36, 1] }}
+          />
+          {beats.map((b) => (
+            <motion.path
+              key={b.name}
+              className={`trace-beat ${hovered === b.name ? "hot" : ""}`}
+              d={b.d}
+              initial={reduce ? false : { pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 1 }}
+              transition={
+                reduce
+                  ? { duration: 0 }
+                  : { pathLength: { duration: 0.34, ease: "easeOut", delay: b.delay }, opacity: { duration: 0.01, delay: b.delay } }
+              }
+            />
+          ))}
+        </svg>
+      )}
+    </motion.div>
+  );
+}
+
 interface Props {
   mode: RailMode;
   run?: TrialRun;
@@ -124,6 +205,8 @@ interface Props {
   shown?: PhaseName | null;
   /** A completed gate the viewer pinned for a second look (session mode). */
   peek?: PhaseName | null;
+  /** The gate under the pointer on the home rail (lights up its beat). */
+  hovered?: PhaseName | null;
   onGate?: (name: PhaseName) => void;
   onHover?: (name: PhaseName | null) => void;
 }
@@ -139,7 +222,7 @@ const STATE_WORD: Record<GateOutcome, string> = {
   decided: "decided",
 };
 
-export function FlowRail({ mode, run, shown = null, peek = null, onGate, onHover }: Props) {
+export function FlowRail({ mode, run, shown = null, peek = null, hovered = null, onGate, onHover }: Props) {
   const reduce = useReducedMotion();
   const live = mode !== "idle" && run;
   const order: PhaseName[] = live ? runOrder(run.phases) : [...PHASE_ORDER];
@@ -224,11 +307,9 @@ export function FlowRail({ mode, run, shown = null, peek = null, onGate, onHover
             aria-hidden="true"
           />
         )}
-        {mode === "idle" && !reduce && (
-          <div className="rail-heartbeat" aria-hidden="true">
-            <span className="rail-heartbeat-dot" />
-          </div>
-        )}
+        <AnimatePresence>
+          {mode === "idle" && <TraceLine key="trace" order={order} hovered={hovered} reduce={!!reduce} />}
+        </AnimatePresence>
         {mode === "session" && activeIdx >= 0 && !reduce && (
           <motion.div
             className={`rail-runner ${activeState ?? ""}`}
@@ -252,6 +333,7 @@ export function FlowRail({ mode, run, shown = null, peek = null, onGate, onHover
               <span className="rail-glyph">
                 <StateGlyph name={name} state={st} />
               </span>
+              {mode === "idle" && <span className="rail-num">{String(i + 1).padStart(2, "0")}</span>}
               <span className="rail-label">{RAIL_LABEL[name] ?? PHASE_META[name].label}</span>
             </>
           );
