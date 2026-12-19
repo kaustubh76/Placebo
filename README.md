@@ -10,8 +10,16 @@ the same idea with random timing, or any of its AI-generated look-alikes, would 
 
 ![A finished trial: approved, with the six pre-registered gates and the evidence behind them](docs/screenshots/report.png)
 
-Paste any trading strategy — AI-written or your own (Python / Pine Script / plain English).
+Paste a trading strategy — AI-written or your own (Python / Pine Script / plain English).
 PLACEBO puts it on trial in about half a minute:
+
+> **Scope, honestly:** trials currently run on **BTC/ETH/SOL at 1h/4h/1d**. Other markets
+> (stocks, NIFTY/BankNifty, forex, gold) and 5m/15m timeframes are not in the data: rules written for
+> them are trialled on the BTC/ETH/SOL market and timeframe you pick, so the verdict is about the rules
+> there, not about the original market. Options, order-book, tick and multi-asset strategies are
+> refused. For plain-English and Pine inputs, Claude formalises the rules and every assumption is
+> listed on the report; fidelity is verifiable only for Python, so an English/Pine verdict applies to
+> the formalised interpretation, not to the original vague claim. See [`ROBUSTNESS.md`](ROBUSTNESS.md).
 
 1. **Translate** the strategy into a safe, causal strategy language (Claude).
 2. **Fidelity gate** — for Python, prove the translation matches the original on the same data.
@@ -54,8 +62,10 @@ Then, on every finished trial:
 
 ## Quick start
 
-Requirements: Python 3.11, Node 20+, Docker Desktop (for the sandbox; the runner falls back to a
-macOS seatbelt sandbox if Docker is unavailable), and the `claude` CLI on PATH for the Claude calls.
+Requirements: Python 3.11+, Node 20+, Docker (for the Python sandbox; on macOS the runner falls
+back to the seatbelt sandbox if Docker is unavailable — on Linux without Docker, Python-strategy
+trials report the sandbox as unavailable instead of failing obscurely, while DSL trials still
+run), and the `claude` CLI on PATH for the Claude calls.
 
 ```bash
 git clone https://github.com/kaustubh76/Placebo.git && cd Placebo
@@ -70,7 +80,7 @@ cp .env.example .env    # then set FIREWORKS_API_KEY (server-side only, never co
 # 2) Build the frontend
 cd frontend && npm install && npm run build && cd ..
 
-# 3) Sandbox image (optional if Docker is running; otherwise seatbelt fallback)
+# 3) Sandbox image (needed for Python strategies unless on macOS seatbelt fallback)
 docker build -t placebo-sandbox backend/sandbox
 
 # 4) Run the server
@@ -122,7 +132,11 @@ exit leaves (`stop_loss_pct`, `take_profit_pct`, `trailing_stop_pct`, `max_hold_
 `atr_trail`). `src` may be a price
 column or an earlier feature; `rsi`/`atr` support `wilder|sma|ema` smoothing; `min_periods`,
 `ddof` and `signal_lag` let the translator match common pandas idioms exactly. The full
-grammar and semantics are in `PROTOCOL.md` and `backend/dsl/schema.json`.
+grammar and semantics are in `PROTOCOL.md` and `backend/dsl/schema.json`. Note the exit
+semantics: `stop_loss_pct` / `take_profit_pct` / `trailing_stop_pct` are evaluated on bar
+**closes** and filled at the next bar's open — an intrabar wick through a stop does not exit
+the trade. That differs from live intrabar stop/target checking, so backtest and live results
+can diverge on wicky bars; it is documented and tested rather than hidden.
 
 ## Protocol
 
@@ -192,7 +206,8 @@ backend/
   dsl/paths.py        manifest path resolver / sampler
   engine/backtest.py  vectorised next-open backtest, fees + slippage, daily returns
   safety/timetravel.py time-travel test + static AST fill-timing / look-ahead flags
-  sandbox/            Docker runner (no network, read-only, 1 CPU, 512 MB) + seatbelt fallback
+  sandbox/            Docker runner (no network, read-only, 1 CPU, 512 MB) + macOS seatbelt fallback;
+                   reports 'unavailable' honestly where neither can run
   stats/              rank, DSR, PBO (CSCV), random-timing arm (exact vectorised), edge diagnostics, sizing bootstrap
   placebo/            sibling generation, canonical dedupe, manifest sampling
 data/                 fetch_klines.py, loader.py, klines/ (parquet, gitignored)
@@ -263,11 +278,14 @@ evaluator with the engine), the gap policy, the gate/diagnosis decision table, f
 number-grounding check, strategy-language trials and the lineage N, the Strategy Doctor's selection
 protocol, the outcome/sizing bootstrap, the live-feed parser/refresh (mocked HTTP) and the forward
 snapshot's causality. v2.1 adds gate E6, the library merge, current-protocol near-miss picking and
-the treated-child manifest (70 tests).
+the treated-child manifest; the robustness tests pin sandbox availability/health honesty and
+close-only exit semantics. The suite is hermetic: no API keys, no network, no cached klines (74 tests).
 
-CI (`.github/workflows/ci.yml`) runs the test suite plus the frontend type-check and build on every
-push. Before submitting, `scripts/check_submission.sh` checks everything in one go: required files,
-a secret scan, tests, the frontend build, pushed state, CI status, repo visibility and the time left.
+CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
+build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so
+no green CI run exists yet; the local runs above are the evidence. Before submitting,
+`scripts/check_submission.sh` checks everything in one go: required files, a secret scan, tests, the
+frontend build, pushed state, CI status, repo visibility and the time left.
 
 ## Credits and prior work
 
