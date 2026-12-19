@@ -10,9 +10,13 @@ REG = json.loads((app_mod.LIBRARY_DIR / "registry.json").read_text(encoding="utf
 TSMOM = next(c for c in REG["candidates"] if c["id"] == "tsmom28")
 
 
-def test_manifest_only_with_dsl_and_validated(monkeypatch):
+def test_manifest_only_with_dsl_and_validated(monkeypatch, tmp_path):
     captured = {}
     monkeypatch.setattr(app_mod, "submit_trial", lambda spec: captured.setdefault("spec", spec) and "t-fake")
+    # the API refuses assets whose market data is not cached; a placeholder keeps this test offline
+    # and independent of data/klines (which is not in the repo)
+    monkeypatch.setattr(app_mod.config, "KLINES_DIR", tmp_path)
+    (tmp_path / "BTCUSDT_1d.parquet").write_bytes(b"")
     src = json.dumps(TSMOM["strategy"])
     with TestClient(app) as c:
         r = c.post("/api/trials", json={"source": "def generate_signals(df): ...", "format": "python",
