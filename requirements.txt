@@ -8,6 +8,8 @@ numpy==2.4.6
 scipy==1.17.1
 pyarrow==26.0.1
 jsonschema==4.26.0
+# link-preview card (backend/share_card.py); fonts are bundled in backend/assets/fonts (SIL OFL)
+pillow==13.0.0
 
 # tests
 pytest==9.2.0

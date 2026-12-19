@@ -401,34 +401,45 @@ def _derived(row: dict) -> dict | None:
 _CLAIM_DECOMP: dict[tuple[str, int], dict] = {}
 
 
+def _claim_decomp(row: dict) -> dict:
+    """The data-dependent half of the claim check, cached per stored report (blocking: call it in a
+    worker thread). Shared by POST /claim, the link-preview card and the OG tags."""
+    from backend.claim import decomposition
+    from data.loader import DataUnavailable, load_klines
+    rep = row.get("report") or {}
+    key = (row["id"], hash(row.get("report_json") or ""))
+    if key in _CLAIM_DECOMP:
+        return _CLAIM_DECOMP[key]
+    if not (rep.get("translation") or {}).get("strategy"):
+        decomp = {"available": False, "reason": "this trial has no translated strategy to re-run"}
+    else:
+        try:
+            df, _ = load_klines(row["asset"], row["timeframe"])
+        except DataUnavailable as exc:
+            return {"available": False, "reason": "data_unavailable", "detail": str(exc)}  # not cached
+        decomp = decomposition(rep, df)
+    if len(_CLAIM_DECOMP) > 64:
+        _CLAIM_DECOMP.clear()
+    _CLAIM_DECOMP[key] = decomp
+    return decomp
+
+
 @app.post("/api/trials/{trial_id}/claim")
 async def claim_check_endpoint(trial_id: str, req: ClaimSpec):
     """Put a post's claim next to the trial's evidence. Descriptive: never writes to the report."""
-    from backend.claim import claim_check, decomposition
+    from backend.claim import claim_check
     from backend.pipeline import EVAL_POOL
-    from data.loader import DataUnavailable, load_klines
     row = store.get_trial(trial_id)
     if row is None:
         raise HTTPException(404, "trial not found")
     rep = row.get("report") or {}
     if not rep.get("verdict"):
         raise HTTPException(409, "the trial has not finished yet")
-    key = (trial_id, hash(row.get("report_json") or ""))
 
     def work():
-        decomp = _CLAIM_DECOMP.get(key)
-        if decomp is None:
-            if not (rep.get("translation") or {}).get("strategy"):
-                decomp = {"available": False, "reason": "this trial has no translated strategy to re-run"}
-            else:
-                try:
-                    df, _ = load_klines(row["asset"], row["timeframe"])
-                except DataUnavailable as exc:
-                    return {"available": False, "reason": "data_unavailable", "detail": str(exc)}
-                decomp = decomposition(rep, df)
-            if len(_CLAIM_DECOMP) > 64:
-                _CLAIM_DECOMP.clear()
-            _CLAIM_DECOMP[key] = decomp
+        decomp = _claim_decomp(row)
+        if decomp.get("reason") == "data_unavailable":
+            return decomp
         return claim_check(rep, None, row.get("source"), metric=req.metric, value=req.value, note=req.note,
                            declared_tries=req.declared_tries, decomp=decomp)
 
@@ -551,6 +562,46 @@ async def preview_svg(trial_id: str):
     return Response(content=render_preview_svg(row["report"], fp.get("short")), media_type="image/svg+xml")
 
 
+_CARD_CACHE: dict[tuple[str, int, str], bytes] = {}
+
+
+def _share_parts(row: dict) -> tuple[dict | None, str | None]:
+    """(claim display strings, fingerprint short) for the card and the OG tags. Blocking."""
+    from backend.share_card import claim_display
+    rep = row.get("report") or {}
+    claim = None
+    if ((rep.get("input") or {}).get("claim") or {}).get("metric"):
+        try:
+            claim = claim_display(rep, _claim_decomp(row))
+        except Exception:  # noqa: BLE001 - a share image must never fail on the re-run
+            claim = claim_display(rep, None)
+    fp = ((_derived(row) or {}).get("fingerprint") or {}).get("short")
+    return claim, fp
+
+
+@app.get("/api/trials/{trial_id}/card.png")
+async def card_png(trial_id: str, request: Request):
+    """1200×630 link-preview card (og:image). PNG because most platforms ignore SVG previews."""
+    from backend.pipeline import EVAL_POOL
+    from backend.share_card import render_card
+    row = store.get_trial(trial_id)
+    if row is None or not (row.get("report") or {}).get("verdict"):
+        raise HTTPException(404, "report not ready")
+    url = f"{str(request.base_url).rstrip('/')}/trial/{trial_id}"
+    key = (trial_id, hash(row.get("report_json") or ""), url)
+
+    def work() -> bytes:
+        if key not in _CARD_CACHE:
+            claim, fp = _share_parts(row)
+            if len(_CARD_CACHE) > 128:
+                _CARD_CACHE.clear()
+            _CARD_CACHE[key] = render_card(row["report"], claim=claim, fingerprint=fp, url=url)
+        return _CARD_CACHE[key]
+
+    png = await asyncio.get_running_loop().run_in_executor(EVAL_POOL, work)
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
 def _esc(s: Any) -> str:
     return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             .replace('"', "&quot;"))
@@ -606,10 +657,15 @@ def _spa_html(title: str, description: str, image_url: str, url: str) -> str:
     index = _DIST / "index.html"
     if index.exists():
         html = index.read_text(encoding="utf-8")
+        png = image_url.endswith(".png")
         meta = (
             f'<meta property="og:title" content="{_esc(title)}"/>'
             f'<meta property="og:description" content="{_esc(description)}"/>'
             f'<meta property="og:image" content="{_esc(image_url)}"/>'
+            + ('<meta property="og:image:type" content="image/png"/>'
+               '<meta property="og:image:width" content="1200"/>'
+               '<meta property="og:image:height" content="630"/>' if png else "")
+            + '<meta property="og:type" content="article"/>'
             f'<meta property="og:url" content="{_esc(url)}"/>'
             f'<meta name="twitter:card" content="summary_large_image"/>'
             f'<meta name="twitter:title" content="{_esc(title)}"/>'
@@ -652,10 +708,26 @@ async def spa(path: str, request: Request):
             title = f"PLACEBO — {v.get('label', 'Trial')}"
             if diag.get("title"):
                 title += f" · {diag['title']}"
-            return HTMLResponse(_spa_html(
-                title,
-                (diag.get("headline") or rep.get("explanation") or config.DISCLAIMER)[:200],
-                f"{base}/api/trials/{tid}/preview.svg", f"{base}/trial/{tid}"))
+            description = (diag.get("headline") or rep.get("explanation") or config.DISCLAIMER)[:200]
+            if ((rep.get("input") or {}).get("claim") or {}).get("metric"):
+                from backend.pipeline import EVAL_POOL
+                try:
+                    claim, _fp = await asyncio.wait_for(
+                        asyncio.get_running_loop().run_in_executor(EVAL_POOL, _share_parts, row), timeout=4.0)
+                except Exception:  # noqa: BLE001 - slow or failed re-run: keep the plain verdict text
+                    claim = None
+                if claim and claim.get("net"):
+                    short = (v.get("short") or v.get("label") or "").strip()
+                    title = f"Claimed {claim['claimed']} → {claim['net']} after costs · {short}"
+                    bits = [f"Same rules on {claim['market']}" + (f", {claim['window']}" if claim.get("window") else "")
+                            + (f": {claim['post']} as a post would show it, {claim['net']} with real fills and costs"
+                               if claim.get("post") else f": {claim['net']} with real fills and costs")]
+                    if claim.get("bh"):
+                        bits.append(f"buy & hold {claim['bh']}")
+                    description = ("; ".join(bits) + ". " + (diag.get("title") or "") + ". PLACEBO tests rules, "
+                                   "not people.")[:300]
+            return HTMLResponse(_spa_html(title, description, f"{base}/api/trials/{tid}/card.png",
+                                          f"{base}/trial/{tid}"))
     if index.exists():
         return HTMLResponse(index.read_text(encoding="utf-8"))
     return HTMLResponse(
