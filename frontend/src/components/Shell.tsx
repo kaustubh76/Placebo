@@ -72,7 +72,9 @@ export function Shell() {
             {offline
               ? "api offline"
               : health
-                ? [health.claude_backend, health.sandbox_mode].filter(Boolean).join(" · ") || "api online"
+                ? health.translation === false
+                  ? "hosted · strategy language"
+                  : [health.claude_backend, health.sandbox_mode].filter(Boolean).join(" · ") || "api online"
                 : "…"}
           </span>
         </Link>

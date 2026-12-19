@@ -5,9 +5,13 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
+# PLACEBO_DATA_DIR moves the market data and the database together (a hosted copy keeps them on
+# a persistent disk); the default is the repo's own data/ folder.
+DATA_DIR = Path(os.environ.get("PLACEBO_DATA_DIR") or ROOT / "data")
 KLINES_DIR = DATA_DIR / "klines"
-DB_PATH = Path(os.environ.get("PLACEBO_DB", ROOT / "data" / "placebo.sqlite"))
+DB_PATH = Path(os.environ.get("PLACEBO_DB") or DATA_DIR / "placebo.sqlite")
+# A public hosted copy: per-visitor rate limits, and the trial list shows public trials only.
+HOSTED = os.environ.get("PLACEBO_HOSTED", "0") == "1"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 CORPUS_DIR = ROOT / "trials" / "corpus"
 
@@ -89,7 +93,8 @@ SANDBOX_MEM_MB = 512
 
 def load_env() -> None:
     """Load KEY=VALUE pairs from .env files without overwriting existing env vars."""
-    for p in (ROOT / ".env", ROOT.parent / ".env"):
+    # /etc/secrets/.env is where Render mounts a secret file named .env
+    for p in (ROOT / ".env", ROOT.parent / ".env", Path("/etc/secrets/.env")):
         if not p.exists():
             continue
         try:

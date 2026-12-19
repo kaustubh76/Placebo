@@ -673,12 +673,16 @@ export interface TrialListItem {
 export interface ExampleStrategy {
   id: string;
   title: string;
-  format: "python" | "pine" | "english";
+  format: "python" | "pine" | "english" | "dsl";
   asset: string;
   timeframe: string;
   description: string;
   hint?: string;
   source: string;
+  /** strategy-language examples: the registered look-alike choices */
+  manifest?: Record<string, unknown>;
+  /** a server that cannot translate opens this recorded run instead of starting a new trial */
+  recorded_trial_id?: string;
 }
 
 export interface ScoreboardItem {
@@ -713,6 +717,9 @@ export interface ScoreboardData {
 
 export interface HealthData {
   status: string;
+  /** false on a hosted copy that cannot translate Python, Pine or English */
+  translation?: boolean;
+  hosted?: boolean;
   claude_backend: string;
   claude_model: string;
   sandbox_mode: string;

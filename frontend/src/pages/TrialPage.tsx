@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getExamples, knownExamples } from "../api";
+import { getExamples, getHealth, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
 import { DocketTicker } from "../components/DocketTicker";
 import { LaunchRail } from "../components/LaunchRail";
@@ -23,13 +23,22 @@ export function TrialPage() {
   const [examples, setExamples] = useState<ExampleStrategy[]>(knownExamples);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastSource, setLastSource] = useState("");
+  const [translationOff, setTranslationOff] = useState(false);
   const booted = useRef(false);
 
   useEffect(() => {
     getExamples()
       .then(setExamples)
       .catch(() => undefined);
+    getHealth()
+      .then((h) => setTranslationOff(h.translation === false))
+      .catch(() => undefined);
   }, []);
+
+  // A server that cannot translate offers strategy-language examples that run live, and opens the
+  // recorded run of each Python / English example instead.
+  const liveExamples = examples.filter((e) => !e.recorded_trial_id);
+  const recorded = examples.filter((e) => e.recorded_trial_id);
 
   useEffect(() => {
     if (booted.current) return;
@@ -102,17 +111,46 @@ export function TrialPage() {
             <div className="idle-gap" />
             <Reveal delay={0.42} className="idle-launch">
               <LaunchRail
-                examples={examples}
+                examples={liveExamples}
                 busy={run.status === "submitting"}
                 error={run.status === "idle" ? run.error : null}
                 onSubmit={(spec) => {
                   setLastSource(spec.source);
                   scrollTop();
                   navigate("/", { replace: true, keepScroll: true });
-                  void startLive(spec);
+                  // an unedited strategy-language example keeps its registered look-alike choices
+                  const ex = liveExamples.find((e) => e.manifest && e.source === spec.source);
+                  void startLive(ex ? { ...spec, format: "dsl", manifest: ex.manifest } : spec);
                 }}
               />
             </Reveal>
+            {translationOff && (
+              <div className="hosted-note">
+                <p className="lib-cta micro">
+                  this hosted copy runs strategy-language trials · Python, Pine and English need Claude
+                  translation, which is off here (run PLACEBO locally for it)
+                </p>
+                {recorded.length > 0 && (
+                  <div className="demo-row">
+                    <span className="micro">recorded runs</span>
+                    {recorded.map((ex) => (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        className="demo-link"
+                        title={ex.description}
+                        onClick={() => {
+                          scrollTop();
+                          void replay(ex.recorded_trial_id as string);
+                        }}
+                      >
+                        {ex.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             <p className="lib-cta micro">
               no strategy at hand?{" "}
               <Link to="/library" className="text-btn">

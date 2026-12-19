@@ -343,6 +343,37 @@ def daily_output_tokens(day: str | None = None) -> int:
             c.close()
 
 
+def count_active_trials() -> int:
+    """Trials queued or running now."""
+    with _lock:
+        c = _conn()
+        try:
+            return int(c.execute(
+                "SELECT COUNT(*) FROM trials WHERE status IN ('queued','running')").fetchone()[0])
+        finally:
+            c.close()
+
+
+def find_recorded_trial(source: str, asset: str, timeframe: str) -> str | None:
+    """The latest finished trial of exactly this source on this market, if one was recorded."""
+    want = (source or "").strip()
+    if not want:
+        return None
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute(
+                "SELECT id, source FROM trials WHERE status='done' AND asset=? AND timeframe=? "
+                "AND report_json IS NOT NULL ORDER BY created_at DESC, rowid DESC",
+                (asset, timeframe)).fetchall()
+        finally:
+            c.close()
+    for r in rows:
+        if (r["source"] or "").strip() == want:
+            return r["id"]
+    return None
+
+
 def mark_orphans_failed() -> int:
     with _lock:
         c = _conn()
@@ -354,15 +385,20 @@ def mark_orphans_failed() -> int:
             c.close()
 
 
-def list_trials(limit: int = 50) -> list[dict]:
-    """Most recent trials, newest first, with a short source preview."""
+def list_trials(limit: int = 50, public_only: bool = False) -> list[dict]:
+    """Most recent trials, newest first, with a short source preview.
+
+    `public_only` (a hosted copy) leaves private trials out: their sources are not shown to other
+    visitors, and each stays reachable only through its own link.
+    """
     limit = max(1, min(int(limit), 200))
+    where = "WHERE public=1 " if public_only else ""
     with _lock:
         c = _conn()
         try:
             rows = c.execute(
                 "SELECT id, created_at, asset, timeframe, format, status, verdict, rank, of, "
-                "duration_ms, public, source FROM trials ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                f"duration_ms, public, source FROM trials {where}ORDER BY created_at DESC, rowid DESC LIMIT ?",
                 (limit,)).fetchall()
         finally:
             c.close()

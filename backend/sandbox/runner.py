@@ -58,9 +58,16 @@ def docker_available() -> tuple[bool, str]:
     return True, "ok"
 
 
+def seatbelt_available() -> bool:
+    """macOS sandbox-exec: the fallback when Docker is missing. Nowhere else."""
+    return sys.platform == "darwin" and os.path.exists("/usr/bin/sandbox-exec")
+
+
 def sandbox_mode() -> str:
     ok, _ = docker_available()
-    return "docker" if ok else "seatbelt"
+    if ok:
+        return "docker"
+    return "seatbelt" if seatbelt_available() else "none"
 
 
 def _write_workdir(work: Path, source: str, frames: list[pd.DataFrame]) -> None:
@@ -121,6 +128,9 @@ def run_python_batch(source: str, frames: list[pd.DataFrame],
                 proc = subprocess.run(cmd, capture_output=True, timeout=timeout_s)
             except subprocess.TimeoutExpired:
                 raise SandboxError(f"sandbox timeout after {timeout_s:.0f}s") from None
+        elif not seatbelt_available():
+            # fail closed: user code never runs outside a sandbox
+            raise SandboxError("no sandbox available on this server")
         else:
             profile = _seatbelt_profile(work)
             cmd = [

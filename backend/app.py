@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -14,11 +16,69 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend import config, store
-from backend.models.client import ROUTER_STATS, claude_backend
+from backend.models.client import ROUTER_STATS, claude_backend, translation_available
 from backend.orchestrator import bus, submit_trial
 from backend.sandbox.runner import docker_available, sandbox_mode
 
 MAX_SOURCE_CHARS = 50_000
+
+# ----------------------------------------------------------------------------- hosted-copy guards
+# A public hosted copy (PLACEBO_HOSTED=1) limits each visitor, so one person cannot spend the day's
+# model budget; the daily token cap stays the hard backstop. Limits are per IP, per rolling hour.
+HOSTED_LIMITS = {"trial": 6, "doctor": 3, "enroll": 20, "dosage": 20}
+HOSTED_WINDOW_S = 3600.0
+HOSTED_MAX_ACTIVE_TRIALS = 2
+NO_TRANSLATION_MSG = ("This hosted copy doesn't translate Python, Pine or English (no Claude key on the server). "
+                      "Paste a strategy-language rule file or start from the library; run PLACEBO locally "
+                      "for full translation.")
+
+
+class _RateLimiter:
+    def __init__(self) -> None:
+        self._hits: dict[tuple[str, str], deque] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, kind: str, ip: str, limit: int, window_s: float = HOSTED_WINDOW_S) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            if len(self._hits) > 20_000:  # forget visitors whose window has passed
+                self._hits = {k: q for k, q in self._hits.items() if q and now - q[-1] < window_s}
+            q = self._hits.setdefault((kind, ip), deque())
+            while q and now - q[0] >= window_s:
+                q.popleft()
+            if len(q) >= limit:
+                return False
+            q.append(now)
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+LIMITER = _RateLimiter()
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's address as the hosting edge reports it (Cloudflare sets CF-Connecting-IP)."""
+    for h in ("cf-connecting-ip", "true-client-ip"):
+        v = request.headers.get(h)
+        if v:
+            return v.strip()
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[-1].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def hosted_limit(request: Request, kind: str) -> None:
+    if not config.HOSTED:
+        return
+    if not LIMITER.allow(kind, client_ip(request), HOSTED_LIMITS[kind]):
+        what = {"trial": "trials", "doctor": "Strategy Doctor runs", "enroll": "forward-trial enrolments",
+                "dosage": "sizing requests"}[kind]
+        raise HTTPException(429, f"This hosted copy allows {HOSTED_LIMITS[kind]} {what} per visitor per hour. "
+                                 "Please try again later.")
 
 
 @asynccontextmanager
@@ -56,9 +116,14 @@ class TrialRequest(BaseModel):
 
 
 @app.post("/api/trials")
-async def create_trial(req: TrialRequest):
+async def create_trial(req: TrialRequest, request: Request):
     if req.format not in ("auto", "python", "pine", "english", "dsl"):
         raise HTTPException(422, "format must be auto|python|pine|english|dsl")
+    if not translation_available():
+        from backend.pipeline import detect_format
+        if detect_format(req.source, req.format) != "dsl":
+            raise HTTPException(422, NO_TRANSLATION_MSG)
+        req.format = "dsl"
     if req.manifest is not None and req.format != "dsl":
         raise HTTPException(422, "a manifest is only accepted with format 'dsl'")
     if req.format == "dsl":
@@ -93,6 +158,10 @@ async def create_trial(req: TrialRequest):
     data_path = config.KLINES_DIR / f"{req.asset}_{req.timeframe}.parquet"
     if not data_path.exists():
         raise HTTPException(503, f"market data for {req.asset} {req.timeframe} is not cached")
+    if config.HOSTED and store.count_active_trials() >= HOSTED_MAX_ACTIVE_TRIALS:
+        raise HTTPException(429, f"{HOSTED_MAX_ACTIVE_TRIALS} trials are already running on this hosted copy. "
+                                 "Please try again in a minute.")
+    hosted_limit(request, "trial")
     spec = req.model_dump()
     manifest = spec.pop("manifest", None)
     if manifest is not None:
@@ -250,7 +319,7 @@ async def trial_events(trial_id: str, request: Request):
 
 # ----------------------------------------------------------------------------- Strategy Doctor
 @app.post("/api/trials/{trial_id}/doctor")
-async def start_doctor(trial_id: str):
+async def start_doctor(trial_id: str, request: Request):
     row = store.get_trial(trial_id)
     if row is None:
         raise HTTPException(404, "trial not found")
@@ -262,6 +331,7 @@ async def start_doctor(trial_id: str):
     for j in store.list_jobs(trial_id, "doctor"):
         if j["status"] == "running":
             return {"job_id": j["id"], "already_running": True}
+    hosted_limit(request, "doctor")
     from backend.orchestrator import submit_doctor
     return {"job_id": submit_doctor(row)}
 
@@ -301,7 +371,7 @@ def _forward_public(run: dict | None) -> dict | None:
 
 
 @app.post("/api/trials/{trial_id}/enroll")
-async def enroll_forward(trial_id: str):
+async def enroll_forward(trial_id: str, request: Request):
     from backend.live import forward
     from backend.pipeline import EVAL_POOL
     row = store.get_trial(trial_id)
@@ -310,6 +380,7 @@ async def enroll_forward(trial_id: str):
     rep = row.get("report") or {}
     if row["status"] != "done" or not (rep.get("translation") or {}).get("strategy"):
         raise HTTPException(422, "only finished trials with a strategy can be forward-tested")
+    hosted_limit(request, "enroll")
     try:
         run = forward.enroll(row)
     except ValueError as exc:
@@ -362,7 +433,7 @@ class DosageRequest(BaseModel):
 
 
 @app.post("/api/trials/{trial_id}/dosage")
-async def dosage_calc(trial_id: str, req: DosageRequest):
+async def dosage_calc(trial_id: str, req: DosageRequest, request: Request):
     from backend.dsl.compile import compile_signals
     from backend.engine.backtest import backtest
     from backend.pipeline import EVAL_POOL
@@ -376,6 +447,7 @@ async def dosage_calc(trial_id: str, req: DosageRequest):
     strategy = (rep.get("translation") or {}).get("strategy")
     if not strategy:
         raise HTTPException(422, "this trial has no strategy to size")
+    hosted_limit(request, "dosage")
     inp = rep.get("input") or {}
 
     def work():
@@ -402,7 +474,7 @@ async def dosage_calc(trial_id: str, req: DosageRequest):
 
 @app.get("/api/trials")
 async def list_trials(limit: int = 50):
-    return JSONResponse({"trials": store.list_trials(limit=limit)})
+    return JSONResponse({"trials": store.list_trials(limit=limit, public_only=config.HOSTED)})
 
 
 @app.get("/api/examples")
@@ -422,7 +494,40 @@ async def examples():
         except (OSError, KeyError):
             continue
         out.append({**{k: v for k, v in it.items() if k != "file"}, "source": src})
+    if not translation_available():
+        out = _examples_without_translation(out)
     return JSONResponse({"examples": out})
+
+
+# Pre-registered library strategies offered as live strategy-language examples when the server
+# cannot translate (candidate id, market).
+HOSTED_DSL_EXAMPLES = [("tsmom28", "BTCUSDT"), ("ema20_100", "BTCUSDT")]
+
+
+def _examples_without_translation(examples: list[dict]) -> list[dict]:
+    """Strategy-language examples that run live, plus Python/Pine/English examples that open their
+    recorded run. An example with no recorded run is left out."""
+    out: list[dict] = []
+    reg_path = LIBRARY_DIR / "registry.json"
+    reg = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.exists() else {}
+    by_id = {c["id"]: c for c in reg.get("candidates", [])}
+    for cid, asset in HOSTED_DSL_EXAMPLES:
+        c = by_id.get(cid)
+        if not c:
+            continue
+        strat = {**c["strategy"], "asset": asset}
+        out.append({
+            "id": f"lib-{cid}-{asset.lower()}", "title": f"{c['name']} · {asset[:3]}", "format": "dsl",
+            "asset": asset, "timeframe": c["timeframe"],
+            "description": f"Pre-registered classic in the strategy language: {c['rules']}",
+            "hint": "Strategy language · runs live against its AI look-alikes and random timing.",
+            "source": json.dumps(strat, indent=2), "manifest": c["manifest"],
+        })
+    for ex in examples:
+        rid = store.find_recorded_trial(ex["source"], ex.get("asset", ""), ex.get("timeframe", ""))
+        if rid:
+            out.append({**ex, "recorded_trial_id": rid})
+    return out
 
 
 @app.get("/api/scoreboard")
@@ -446,11 +551,13 @@ async def health():
     ok_docker, reason = docker_available()
     return JSONResponse({
         "status": "ok", "claude_backend": claude_backend(),
+        "translation": translation_available(), "hosted": config.HOSTED,
         "claude_model": (
-            config.CLAUDE_MODEL if claude_backend() == "nexus" and config.CLAUDE_MODEL
+            "off on this server" if not translation_available()
+            else config.CLAUDE_MODEL if claude_backend() == "nexus" and config.CLAUDE_MODEL
             else (f"claude-cli:{config.CLAUDE_CLI_MODEL}" if claude_backend() == "cli"
                   else config.ANTHROPIC_MODEL)),
-        "sandbox_mode": "docker" if ok_docker else "seatbelt", "docker_reason": reason,
+        "sandbox_mode": sandbox_mode(), "docker_reason": reason,
         "router": ROUTER_STATS, "daily_output_tokens": store.daily_output_tokens(),
         "protocol_version": config.PROTOCOL_VERSION,
         "live_feed": _feed_stats(),
