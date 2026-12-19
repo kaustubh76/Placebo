@@ -15,8 +15,9 @@ PLACEBO puts it on trial in about half a minute:
 
 > **Scope, honestly:** trials currently run on **BTC/ETH/SOL at 1h/4h/1d**. Other markets
 > (stocks, NIFTY/BankNifty, forex, gold) and 5m/15m timeframes are not in the data: rules written for
-> them are trialled on the BTC/ETH/SOL market and timeframe you pick, so the verdict is about the rules
-> there, not about the original market. Options, order-book, tick and multi-asset strategies are
+> them are trialled on the BTC/ETH/SOL market and timeframe you pick, and the report labels that as a
+> **transplant**, quoting the words that triggered it: the verdict is about the rules there, not about
+> the original market. Options, order-book, tick and multi-asset strategies are
 > refused. For plain-English and Pine inputs, Claude formalises the rules and every assumption is
 > listed on the report; fidelity is verifiable only for Python, so an English/Pine verdict applies to
 > the formalised interpretation, not to the original vague claim. See [`ROBUSTNESS.md`](ROBUSTNESS.md).
@@ -52,6 +53,22 @@ Then, on every finished trial:
   200-day MA, EMA 20/100, Bollinger breakout) registered *before* testing and trialled on BTC/ETH/SOL.
   All 15 results are published, failures included; "passed" means 🟢 APPROVED, never "recommended".
   Every one runs as a paper forward trial, and near-misses get the Strategy Doctor with every try counted.
+- **Claim on trial** — for the "a reel showed +277%" workflow. Add what a post claimed (total return,
+  monthly return, win rate, profit factor or Sharpe, plus where it was claimed) and the report shows
+  what that kind of headline is made of, on the trial's own bars:
+  - **The steps**, each with the same metrics: fills at the signal bar's close with no costs (how many
+    posts show it), then next-open fills, then the trial's costs, then live intrabar stops. Buy and hold
+    and exposure-matched random timing sit next to them.
+  - **Hidden tries**: how many variants the result could have been picked from and still pass the
+    deflated Sharpe, with a what-if for the variants the author admits to.
+  - **What a Pine original assumed**: look-ahead, same-close fills, zero commission, intrabar exits.
+  - **A transplant label** when the rules came from another market or timeframe.
+  - **Six ways a backtest lies**: look-ahead, survivorship, overfitting, data snooping, costs, regime
+    change, each with this trial's numbers.
+  - **An evidence fingerprint**.
+
+  All of it is descriptive. The verdict never moves, and the re-run refuses to answer if the cached
+  data no longer matches the trial exactly. Three reel-style examples are on the trial page.
 
 | Paste a strategy | Strategy library | Strategy Doctor on the library |
 |---|---|---|
@@ -171,9 +188,10 @@ Protocol **v2** (two-arm design) was registered on 2026-12-16, before any v2 cor
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/trials` | Create a trial `{source, format (auto/python/pine/english/dsl), asset, timeframe, fee_bps, slippage_bps, public, parent_trial_id?}` → `{trial_id}` |
+| POST | `/api/trials` | Create a trial `{source, format (auto/python/pine/english/dsl), asset, timeframe, fee_bps, slippage_bps, public, parent_trial_id?, claim?}` → `{trial_id}` |
 | GET | `/api/trials/{id}/events` | SSE stream: `phase_started`, `phase_done`, `sibling_scored`, `diagnosis`, `verdict`, `error` (supports `Last-Event-ID` replay) |
-| GET | `/api/trials/{id}` | Full report JSON + lineage (honest iteration ledger) |
+| GET | `/api/trials/{id}` | Full report JSON + lineage (honest iteration ledger) + `derived` (break-even tries, source flags, transplant, six killers, fingerprint; computed from the stored report) |
+| POST | `/api/trials/{id}/claim` | Claim on trial: `{metric?, value?, note?, declared_tries?}` → step decomposition, benchmarks, claimed vs measured, hidden-tries what-if (never writes) |
 | POST | `/api/trials/{id}/doctor` | Start the Strategy Doctor → `{job_id}`; `GET /api/jobs/{id}` and `/api/jobs/{id}/events` (SSE) |
 | POST | `/api/trials/{id}/enroll` | Start a paper forward trial; `GET /api/forward` (leaderboard), `GET /api/forward/{run_id}` |
 | POST | `/api/trials/{id}/dosage` | "If I invest $X": `{capital, horizon_days, max_drawdown_pct}` → outcome ranges + sizing |
@@ -193,6 +211,7 @@ backend/
   pipeline.py         intake → safety → translate → fidelity → placebo → random-timing arm → stats → diagnose → verdict
   verdict.py          pre-registered gates E1–E6, diagnosis priority, deterministic fallback summary
   findings.py         ranked, number-backed findings + treatment codes + number-grounding check
+  claim.py            claim on trial: honest-N what-ifs, six killers, fingerprint, step decomposition
   doctor.py           Strategy Doctor: Ultra-fast treatments, train/validation/sealed-holdout selection
   live/feed.py        Binance public closed klines (no keys) joined to the cached history
   live/forward.py     paper forward trials, drift band, background refresh loop
@@ -204,8 +223,10 @@ backend/
   dsl/schema.json     strategy-language JSON Schema
   dsl/compile.py      strategy language → causal features + signals
   dsl/paths.py        manifest path resolver / sampler
-  engine/backtest.py  vectorised next-open backtest, fees + slippage, daily returns
+  engine/backtest.py  vectorised next-open backtest, fees + slippage, daily returns (+ same-close, descriptive)
+  engine/intrabar.py  exit semantics: the engine's close-checked exits vs live intrabar stops/targets
   safety/timetravel.py time-travel test + static AST fill-timing / look-ahead flags
+  safety/source_flags.py Pine/TradingView assumption flags + transplanted-market labels (advisory)
   sandbox/            Docker runner (no network, read-only, 1 CPU, 512 MB) + macOS seatbelt fallback;
                    reports 'unavailable' honestly where neither can run
   stats/              rank, DSR, PBO (CSCV), random-timing arm (exact vectorised), edge diagnostics, sizing bootstrap
@@ -279,7 +300,14 @@ number-grounding check, strategy-language trials and the lineage N, the Strategy
 protocol, the outcome/sizing bootstrap, the live-feed parser/refresh (mocked HTTP) and the forward
 snapshot's causality. v2.1 adds gate E6, the library merge, current-protocol near-miss picking and
 the treated-child manifest; the robustness tests pin sandbox availability/health honesty and
-close-only exit semantics. The suite is hermetic: no API keys, no network, no cached klines (74 tests).
+close-only exit semantics. The claim layer adds:
+- intrabar parity with the engine, bit for bit;
+- wick and gap fills, causality under truncation;
+- Pine flags and transplant false positives;
+- break-even tries bracketing the threshold;
+- the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict.
+
+The suite is hermetic: no API keys, no network, no cached klines (118 tests).
 
 CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
 build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so

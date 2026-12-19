@@ -54,6 +54,14 @@ function sharePct(x: number): string {
   return `${Math.round(v)}%`;
 }
 
+/** The post's own number, quoted as entered (never rounded). */
+function claimedValue(metric: ClaimMetric, v: number): string {
+  const t = Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 6 });
+  if (metric === "profit_factor" || metric === "sharpe") return `${v < 0 ? "−" : ""}${t}`;
+  if (metric === "win_rate_pct") return `${t}%`;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${t}%`;
+}
+
 function bigN(n: number | "unbounded" | null | undefined): string {
   if (n === null || n === undefined) return "—";
   if (n === "unbounded") return "any number of";
@@ -456,7 +464,7 @@ export function ClaimPanel({
 
       {c && w && (
         <p className="cl-lead cl-claimline">
-          The post claimed <b>{metricValue(c.metric, c.claimed)}</b> {c.label}
+          The post claimed <b>{claimedValue(c.metric, c.claimed)}</b> {c.label}
           {c.note ? ` (${c.note})` : ""}. The same rules on {w.asset.replace("USDT", "")} {w.timeframe},{" "}
           {day(w.start)} → {day(w.end)}: <b>{metricValue(c.metric, c.measured.post_style)}</b> as a post would
           show it, <b>{metricValue(c.metric, c.measured.net)}</b> after costs

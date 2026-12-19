@@ -1,6 +1,6 @@
 # PLACEBO Robustness Playbook
 
-> Repo add-on: this document lives in the PLACEBO repository as `ROBUSTNESS.md`. See [`README.md`](README.md) for setup, [`PROTOCOL.md`](PROTOCOL.md) for the pre-registered trial protocol (gates E1–E6), and [`PLACEBO_Spec.md`](PLACEBO_Spec.md) for the buildathon spec. It does not change any protocol threshold.
+> Repo add-on: this document lives in the PLACEBO repository as `ROBUSTNESS.md`. See [`README.md`](README.md) for setup, [`PROTOCOL.md`](PROTOCOL.md) for the pre-registered trial protocol (gates E1–E6), and [`docs/PLACEBO_Spec.md`](docs/PLACEBO_Spec.md) for the buildathon spec. It does not change any protocol threshold. What was built from it, and what was deliberately not, is in [§9 Integration status](#9-integration-status-19-dec-2026).
 
 ## Making a basic trading-strategy tester into a real-time, trustworthy product
 
@@ -129,7 +129,7 @@ A PLACEBO trial is robust only if all six gates are explicit and machine-checked
 ### Gate 1 — Intake and translation
 - Accept Python, Pine Script, and plain English.
 - Translate into a safe, causal strategy DSL. Never execute arbitrary user code outside a sandbox.
-- If rules are vague ("buy strong momentum near support", "only trade with the trend" with no trend definition), return **UNTRIALABLE** with specific missing-rule questions. Never silently invent parameters.
+- If rules are vague ("buy strong momentum near support", "only trade with the trend" with no trend definition), never invent parameters silently. *As built:* plain English is formalised by Claude with **every assumption listed** on the report, fidelity marked not verifiable, and the verdict stated as applying to that interpretation (an UNTRIALABLE-with-questions path would make most reel claims untestable); Python/Pine that cannot be reproduced exactly is UNTRIALABLE.
 - Record: original text/code hash, translated DSL, translator model/version, assumptions made, and questions asked.
 
 ### Gate 2 — Fidelity
@@ -152,7 +152,7 @@ A PLACEBO trial is robust only if all six gates are explicit and machine-checked
 ### Gate 5 — Statistics and verdict
 - Timing percentile vs random entries, Deflated Sharpe with honest N, PBO, holdout persistence, look-alike family skill.
 - Holdout opened once for the winner; every Doctor treatment increments N.
-- Verdicts: **APPROVED**, **NO BETTER THAN PLACEBO**, **FAILED SAFETY**, **UNTRIALABLE** — each with one specific diagnosis: *Costs ate the edge*, *Just riding the market*, *Luck after selection*, *Regime-dependent*, *Concentrated in few trades/days*, *Robust edge*, etc.
+- Verdicts: **APPROVED**, **NO BETTER THAN PLACEBO**, **FAILED SAFETY**, **UNTRIALABLE** — each with one specific diagnosis from PROTOCOL.md's fixed list: *Costs ate the edge*, *Loses money anyway*, *Just riding the market*, *No signal*, *Too few trades to tell*, *Too few look-alikes to judge*, *Luck after selection*, *Died out of sample*, *Fragile peak*, *Robust edge*, *Specific edge* (plus *Caught reading the future* / *Could not be tried fairly*). Regime dependence, one-year dependence and trade concentration are **findings** (*Loses in downtrends*, *One year carried it*, *Profit hangs on a few trades*), not diagnoses.
 - Every number in the AI case summary machine-checked against the evidence object. If a number cannot be traced, it does not ship.
 
 ### Gate 6 — Forward trial (real-time product)
@@ -166,6 +166,8 @@ A PLACEBO trial is robust only if all six gates are explicit and machine-checked
 ## 4. Robust test matrix: reel-style basic strategies
 
 Pre-register the expectation: most basic reel strategies should **not** be APPROVED unless they beat controls after costs on holdout. A tester that approves everything is a marketing tool, not a control group.
+
+Diagnosis names in this table are shorthand; the protocol's fixed names are listed in Gate 5 above ("Beta, not timing" is *Just riding the market*; "Regime-/Window-dependent" and "Concentrated in few days" surface as findings).
 
 | Case | Implementation checks | Plausible verdict / diagnosis |
 |---|---|---|
@@ -205,7 +207,7 @@ These must be unit/integration tests, not aspirations:
 - Corporate actions, futures rolls, contract multipliers, and funding/swap handled or explicitly excluded with a warning.
 - Shorting, leverage, and position-size constraints enforced; P&L % comparable across strategies.
 - Random-timing controls match exposure **and** turnover; look-alikes cannot leak candidate parameters.
-- Seeds reproducible; same input + same data + same seed = same verdict.
+- Seeds reproducible: the random-timing arm, manifest sampling and the claim check's benchmark are deterministic for the same input, data and seed. The AI look-alikes are sampled at temperature 1.0, so a re-run gets a new but comparable placebo group (measured verdict stability: `eval/robustness.py`).
 - Every Strategy Doctor treatment increments the honest-N ledger; holdout opened once for the winner.
 - Case-summary numbers traced to evidence fields; untraceable numbers blocked.
 - No real `.env` committed; only `.env.example` with dummy names. No orders, no exchange keys, ever.
@@ -255,7 +257,7 @@ Demo hook: take a generic reel-style claim — EMA 9/21 "+44%", SuperTrend "+277
 - Secrets/data hygiene: no real `.env` in root (only `.env.example`); `.gitignore` covers `.env`, `data/klines/`, sqlite, logs, `node_modules`, `dist`.
 
 ### 6.2 Gaps to close
-1. **CI (added in the robustness PR).** `.github/workflows/ci.yml` runs pytest with pinned deps plus the frontend build on push/PR, so the test claim is verified on a fresh checkout.
+1. **CI.** Not in the robustness PR itself (its GitHub App lacked workflows permission). `.github/workflows/ci.yml` (pytest with pinned deps + frontend type-check and build) was then added on `main` (8f5cfd5). As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so no green CI run exists yet.
 2. **Unpinned Python deps.** No `requirements.txt`/`pyproject.toml`; README installs unpinned packages. Pin versions and add a lockfile for fresh-clone reproducibility, especially near a deadline.
 3. **Doc drift.** README gates E1–E5 vs PROTOCOL E1–E6. One numbering everywhere, with a test that checks docs against code constants if feasible.
 4. **Single-commit history vs pre-registration.** PROTOCOL says v2 registered 16 Dec and v2.1 on 17 Dec, but the only visible commit is 18 Dec. Git alone cannot corroborate pre-registration timing. Link external timestamp/hash evidence from PROTOCOL.md, and commit incrementally from here.
@@ -270,7 +272,7 @@ Demo hook: take a generic reel-style claim — EMA 9/21 "+44%", SuperTrend "+277
 - **End-to-end (mocked LLM):** paste → translate → safety → controls → verdict, with mocked Claude/DeepSeek/Fireworks responses; no live keys in CI.
 - **Frontend:** build, typecheck, and a smoke test that a verdict page renders evidence numbers matching the API payload.
 - **Forward trial:** fresh-bar ingestion, drift alert thresholds, leaderboard ordering, no-orders/no-keys invariant.
-- **Reproducibility:** same input/data/seed twice → identical verdict and evidence hash; fresh clone + pinned deps + CI green.
+- **Reproducibility:** deterministic parts (random-timing arm, claim-check benchmark, fingerprint of a stored report) identical across runs; fresh clone + pinned deps passes; CI green once GitHub runs it. The evidence fingerprint identifies what a verdict was computed from; it is not a promise that a re-run hashes the same (look-alikes are sampled).
 
 ### 6.4 Acceptance criteria for "functionality properly working"
 PLACEBO functionality is properly working when:
@@ -318,7 +320,7 @@ With CI + pinned deps + doc-drift fix, this repo moves from "good for an agent" 
 ## 8. Prioritised roadmap
 
 ### Before 21 Dec 2026 deadline
-1. Add minimal CI (pytest + frontend build) and confirm the full test suite passes on a clean checkout. (Done in the robustness PR; see Appendix A.)
+1. Add minimal CI (pytest + frontend build) and confirm the full test suite passes on a clean checkout. (Workflow on `main`; jobs not yet started by GitHub. Local suite: 118 passed after integration.)
 2. Pin Python dependencies (`requirements.txt` or `pyproject.toml` + lock) and fix E1–E5/E1–E6 doc drift.
 3. Add/verify adversarial tests: future-peek, repaint, same-close fill, cost-eaten, beta-only, luck-after-selection.
 4. Link pre-registration evidence (timestamps/hashes) from `PROTOCOL.md`; commit incrementally.
@@ -351,7 +353,7 @@ With CI + pinned deps + doc-drift fix, this repo moves from "good for an agent" 
 
 **Priority fixes:** 1) hermetic tests + CI, 2) pin Python deps, 3) fix sandbox detection/health on Linux, 4) README drift + incremental commits, 5) surface English/Pine interpretation assumptions prominently.
 
-**Robustness PR update (18 Dec 2026):** those five fixes are implemented in the accompanying PR — hermetic klines-cache test, `.github/workflows/ci.yml` (Python 3.11 + pinned `requirements.txt` + frontend build), sandbox detection/health honesty on Linux (`sandbox_mode: unavailable`, graceful `SandboxError`), README gates E1–E6 and scope honesty, and close-only exit semantics documented/tested. Local verification with a fresh venv from the pinned requirements: **74 passed** (70 original + 4 new robustness tests).
+**Robustness PR update (18 Dec 2026):** those five fixes are implemented in the accompanying PR — hermetic klines-cache test, a CI workflow *prepared* in the PR description (it was not part of the branch; `main` added it separately), sandbox detection/health honesty on Linux (`sandbox_mode: unavailable`, graceful `SandboxError`), README gates E1–E6 and scope honesty, and close-only exit semantics documented/tested. Local verification with a fresh venv from the pinned requirements: **74 passed** (70 original + 4 new robustness tests). *Integration note (19 Dec 2026): the branch pinned pandas 2.3.3 / numpy 2.3.5 / scipy 1.16.3, but every published result was produced with pandas 3.1.2 / numpy 2.4.6 / scipy 1.17.1; the merge keeps `main`'s pins, which match those.*
 
 ## Appendix B — Sources
 
@@ -392,5 +394,29 @@ Each post: claim hook, uncut trial screen recording, verdict card, pinned discla
 4. **"4 AIs, $10k paper each — but who beats random?"** Hook: "Model-vs-model is entertainment. Candidate-vs-controls is evidence." Expected: NO BETTER — *Luck after selection*, unless DSR/holdout survive.
 5. **"The backtest that used tomorrow's price"** Hook: "This strategy is perfect — because it peeks." Deliberately leaky demo strategy. Expected: FAILED SAFETY in seconds, time-travel test shown. Safest viral post: no creator, pure method.
 
+
+## 9. Integration status (19 Dec 2026)
+
+The robustness branch was merged into `integrate/robustness-reel-check` together with a **Claim on trial** layer built from this playbook. Rule for everything added: it is descriptive and never touches the verdict path (gates, diagnosis, findings, Doctor, case summary), so all stored results stand. Definitions are in PROTOCOL.md, "Claim on trial".
+
+| Playbook item | Status | Where |
+|---|---|---|
+| Headline P&L vs method (§2.2 #1); "your +277% becomes X%" (§4.1 #8); before–after (§2B) | **Implemented** | Claim on trial: post-style (same-close, no costs) → next open → costs → live intrabar stops, against buy & hold and exposure-matched random timing; the post's claimed number next to the measured one (`backend/claim.py`, `POST /api/trials/{id}/claim`) |
+| AI writes Pine, TradingView blesses it; repaint / `request.security` look-ahead (§2.2 #2, Gate 3) | **Implemented (advisory)** | Pine flags: look-ahead (the `[1]` idiom recognised), same-close fills, zero default costs, realtime recalculation, varip, intrabar exits, pyramiding (`backend/safety/source_flags.py`). Static, so they never decide; the trial tests the causal translation |
+| Same-close fill optimism (§2.2 #3) | **Implemented, measured** | Same-close step vs next-open step. On 24/7 crypto the gap is small (1.9 points on +741% for the 9/21 EMA reel rules on BTC 1h); costs are what flip it (to −92%) |
+| Parameter search without honest N; 449 strategies; best of 4 (§2.2 #5, #9) | **Implemented** | Break-even tries (largest N still clearing DSR 0.95; e.g. 29,188 for 28-day momentum on BTC) and a declared-tries what-if; *not judged* when E6 fails |
+| Intrabar vs close-only exits, the "₹38K less live" bug class (§2A, §4.2) | **Implemented, measured** | `backend/engine/intrabar.py`: close mode equals the engine bit for bit on all stored strategies; intrabar mode adds live resting stops |
+| No benchmark or control (§2.2 #7) | Already existed + extended | Two control arms (protocol v2); claim check adds whole-window buy & hold and random timing |
+| Costs inconsistent (§2.2 #6) | Already existed | Gross vs net, break-even fee (`backend/stats/edge.py`) |
+| Window shopping (§2.2 #4) | Already existed | Calendar years, regimes, holdout, findings (*One year carried it*) |
+| "6 Backtest Killers" mapping (§8A) | **Implemented** | Six-killers panel on every report, with this trial's numbers; survivorship stated as not covered |
+| Comment-for-trial CTA, reproducible verdict cards (§2B, §5.4) | **Implemented** | Evidence fingerprint on the report and the share image; three reel-style examples with their claims (no creator handles) |
+| Transplanted markets ("paste any strategy" overpromises, App. A) | **Implemented** | Transplant label quoting the triggering words; README scope corrected (they were not refused, they ran on the chosen crypto market unlabelled) |
+| CI, pinned deps, E1–E6 drift, Linux sandbox honesty (§6.2) | Merged / on `main` | Sandbox honesty + health fields from this branch (UI now shows them); pins and CI from `main` |
+| Vague English → UNTRIALABLE with questions (Gate 1) | **Deliberately not done** | Product keeps formalise-with-listed-assumptions; refusing would make most reel claims untestable. The verdict states it applies to the interpretation |
+| SuperTrend (§4 table) | **Not expressible** | The strategy language has no recursive (ratcheting) bands: Python/Pine using it is UNTRIALABLE rather than approximated; a plain-English description is formalised with the approximation listed as an assumption |
+| First-hour momentum, Tokyo range breakout, NIFTY/ES/forex (§4 table) | **Out of data scope** | BTC/ETH/SOL 1h/4h/1d only; session rules cannot be expressed. Rules are trialled as a labelled transplant |
+| Golden trials, frozen expected verdicts (§6.3) | Not done | Needs a mocked look-alike corpus; the mocked end-to-end test and the verdict decision table cover the decision logic |
+| Public Trials library run (§8A, App. C) | Not done (by choice) | The reel examples are ready to run from the trial page |
 
 *End of playbook. Test the rules, publish the evidence, and let the control group speak.*
