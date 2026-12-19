@@ -11,6 +11,8 @@ import { useDirector } from "../useDirector";
 import type { TrialRunner } from "../useTrialRunner";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FlowRail } from "./FlowRail";
+import { claimLine } from "./ClaimPanels";
+import type { ClaimSpec } from "../types";
 import { ResultView } from "./ResultView";
 import { CAPTIONS, SessionStage } from "./SessionStage";
 
@@ -114,6 +116,7 @@ function GateLine({ runner, hovered }: { runner: TrialRunner; hovered: PhaseName
 export function Chamber({
   runner,
   source = "",
+  claim = null,
   idle,
   onNew,
   onExitDemo,
@@ -122,6 +125,8 @@ export function Chamber({
 }: {
   runner: TrialRunner;
   source?: string;
+  /** The post's claim this live run is testing (shown under the rail while it runs). */
+  claim?: ClaimSpec | null;
   /** The idle composition (TrialPage only). */
   idle?: IdleSlots;
   onNew: () => void;
@@ -259,6 +264,7 @@ export function Chamber({
           {mode === "session" && (
             <div className="rail-sub">
               <Telemetry runner={runner} behind={director.behind} />
+              {run.mode === "live" && claimLine(claim) && <p className="claim-line micro">{claimLine(claim)}</p>}
             </div>
           )}
           {mode === "result" && <GateLine runner={runner} hovered={hovered} />}

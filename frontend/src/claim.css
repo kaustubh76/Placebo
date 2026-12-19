@@ -1,13 +1,15 @@
-/* Claim on trial, six backtest killers, source flags, sandbox honesty.
-   Kept apart from styles.css so concurrent edits there never conflict. Uses the tokens in :root. */
+/* Claim on trial, six backtest killers, source flags, share, sandbox honesty.
+   Kept apart from styles.css so concurrent edits there never conflict. Uses only the system's
+   tokens and tones: text good #4ad295 / warning #f0b64a (.good / .warn-txt), breakpoints 860/640,
+   the global focus ring (no overrides here), findings rows (.fd) for every list. */
 
 /* ---- sandbox availability (health) ---- */
 .strip-status.warn .strip-dot {
-  background: var(--amber);
-  box-shadow: 0 0 8px rgba(217, 154, 43, 0.8);
+  background: #f0b64a;
+  box-shadow: 0 0 8px rgba(240, 182, 74, 0.7);
 }
 .inst-warn {
-  color: var(--amber);
+  color: #f0b64a;
   white-space: normal;
 }
 
@@ -29,15 +31,68 @@
   color: var(--muted);
 }
 .tc-chip.warn {
-  color: var(--amber);
-  border-color: rgba(217, 154, 43, 0.4);
+  color: #f0b64a;
+  border-color: rgba(240, 182, 74, 0.35);
 }
 .tc-chip.good {
-  color: #5fd3a0;
-  border-color: rgba(34, 160, 107, 0.4);
+  color: #4ad295;
+  border-color: rgba(74, 210, 149, 0.35);
+}
+
+/* ---- claim strip (verdict hero): the post's number -> the same rules, measured ---- */
+.cs-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 18px;
+  row-gap: 10px;
+  margin: 18px 0 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.cs-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cs-cell b {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.cs-measured b {
+  color: var(--vcolor, var(--text));
+}
+.cs-sub {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cs-arrow {
+  color: var(--faint);
+  font-size: 22px;
+}
+.cs-foot {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* ---- claim on trial ---- */
+.cl-sec.lead {
+  scroll-margin-top: 80px;
+}
 .cl-lead {
   color: var(--text-2);
   font-size: 14px;
@@ -57,24 +112,27 @@
   margin: 10px 0 0;
   max-width: 82ch;
 }
+.cl-demo {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  margin: 0 0 14px;
+}
 .cl-window,
 .cl-wait {
   margin: 0 0 8px;
 }
-.cl-error,
-.cl-unavail {
-  color: var(--amber);
+.cl-error {
   font-size: 13px;
   margin: 8px 0 14px;
 }
 .cl-transplant {
-  border: 1px solid rgba(217, 154, 43, 0.35);
+  border: 1px solid rgba(240, 182, 74, 0.3);
   border-radius: 10px;
   padding: 10px 14px;
   margin: 0 0 16px;
 }
 .cl-transplant .micro {
-  color: var(--amber);
+  color: #f0b64a;
 }
 .cl-transplant p {
   margin: 4px 0 0;
@@ -162,9 +220,13 @@
 .cl-block {
   margin-top: 26px;
 }
+.cl-disc {
+  margin-top: 20px;
+}
 .cl-h3 {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   color: var(--text);
   margin: 0 0 8px;
 }
@@ -175,43 +237,31 @@
   flex-wrap: wrap;
 }
 .cl-whatif label,
-.cl-fields label {
+.cl-fields label,
+.ci-fields label {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .cl-whatif input,
 .cl-fields input,
-.cl-fields select {
+.cl-fields select,
+.ci-fields input,
+.ci-fields select {
   background: var(--ink-2);
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--text);
-  font: inherit;
   font-size: 13px;
   padding: 7px 10px;
   min-width: 120px;
-}
-.cl-whatif input:focus-visible,
-.cl-fields input:focus-visible,
-.cl-fields select:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
 }
 .cl-whatif-out {
   margin: 10px 0 0;
   font-size: 13px;
 }
-.cl-whatif-out.good {
-  color: #5fd3a0;
-}
-.cl-whatif-out.bad {
-  color: var(--amber);
-}
 .cl-form {
-  margin-top: 28px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line-soft);
+  padding-top: 6px;
 }
 .cl-fields {
   display: flex;
@@ -231,59 +281,34 @@
   border: 0;
   border-radius: 8px;
   padding: 8px 16px;
-  font: inherit;
   font-size: 13px;
   font-weight: 600;
-  cursor: pointer;
 }
 .cl-go:disabled {
   opacity: 0.45;
   cursor: default;
 }
 .cl-warn {
-  color: var(--amber);
   margin-top: 6px;
 }
+.cl-cta {
+  margin: 24px 0 0;
+}
+.cl-cta .text-btn {
+  color: var(--blue-2);
+}
 
-/* ---- source flags ---- */
+/* ---- source flags and fingerprint (findings rows) ---- */
 .sf-list {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.sf-row {
-  border-left: 2px solid var(--line);
-  padding: 2px 0 2px 12px;
-}
-.sf-row.warning {
-  border-left-color: var(--amber);
-}
-.sf-head {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  flex-wrap: wrap;
-  color: var(--text);
-  font-size: 13px;
-}
-.sf-row.warning .sf-sev {
-  color: var(--amber);
+  margin-top: 6px;
 }
 .sf-token {
   display: block;
   font-family: var(--mono);
   font-size: 11px;
   color: var(--muted);
-  margin: 4px 0;
+  margin: 2px 0 6px;
   overflow-wrap: anywhere;
-}
-.sf-row p {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 12.5px;
-  line-height: 1.5;
 }
 .fp-hash {
   display: block;
@@ -299,98 +324,38 @@
   font-size: 12.5px;
 }
 
-/* ---- six ways a backtest lies ---- */
-.kl-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.kl-row {
+/* ---- six ways a backtest lies: findings rows in two columns ---- */
+.kl-grid {
   display: grid;
-  grid-template-columns: 26px 1fr auto;
-  gap: 12px;
-  align-items: start;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line-soft);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
 }
-.kl-row:last-child {
-  border-bottom: 0;
-}
-.kl-glyph {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-.kl-row.checked .kl-glyph {
-  color: #5fd3a0;
-  border-color: rgba(34, 160, 107, 0.5);
-}
-.kl-row.flagged .kl-glyph {
-  color: var(--amber);
-  border-color: rgba(217, 154, 43, 0.55);
-}
-.kl-row.partial .kl-glyph {
-  color: var(--text-2);
-}
-.kl-name {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-}
-.kl-row.flagged .kl-status {
-  color: var(--amber);
-}
-.kl-row.checked .kl-status {
-  color: #5fd3a0;
-}
-.kl-body p {
-  margin: 4px 0 0;
-  color: var(--text-2);
-  font-size: 12.5px;
-  line-height: 1.55;
-  max-width: 86ch;
+.kl-grid > .fd:nth-child(2) {
+  border-top: 0;
 }
 .kl-go {
-  white-space: nowrap;
+  margin-top: 6px;
+  font-size: 12px;
 }
 
-@media (max-width: 720px) {
-  .kl-row {
-    grid-template-columns: 26px 1fr;
-  }
-  .kl-go {
-    grid-column: 2;
-    justify-self: start;
-  }
+/* ---- launch rail: claims from the feed + claim input ---- */
+.launch-feed {
+  margin-bottom: 6px;
 }
-
-@media print {
-  #claim,
-  #killers,
-  .cl-block,
-  .kl-row,
-  .sf-row {
-    break-inside: avoid;
-  }
-  .cl-form,
-  .cl-whatif,
-  .kl-go {
-    display: none;
-  }
+.feed-chip {
+  color: var(--text-2);
 }
-
-/* ---- launch rail: claim from a post ---- */
+.feed-hook {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: rgba(91, 141, 239, 0.14);
+  border: 1px solid rgba(91, 141, 239, 0.35);
+  border-radius: 99px;
+  padding: 2px 8px;
+}
 .ci {
   margin-top: 8px;
 }
@@ -404,21 +369,12 @@
   align-items: flex-end;
   margin-top: 8px;
 }
-.ci-fields label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .ci-fields input,
 .ci-fields select {
-  background: var(--ink-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text);
-  font: inherit;
+  width: 120px;
+  min-width: 0;
   font-size: 12.5px;
   padding: 6px 9px;
-  width: 120px;
 }
 .ci-fields .ci-wide {
   flex: 1 1 220px;
@@ -426,12 +382,69 @@
 .ci-fields .ci-wide input {
   width: 100%;
 }
-.ci-fields input:focus-visible,
-.ci-fields select:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-}
 .ci-help {
   flex-basis: 100%;
   margin: 2px 0 0;
+}
+.lib-cta-2 {
+  margin-top: 6px;
+}
+
+/* ---- live stage: which claim is on trial ---- */
+.claim-line {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 860px) {
+  .kl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kl-grid > .fd:nth-child(2) {
+    border-top: 1px solid var(--line-soft);
+  }
+  .cs-cell b {
+    font-size: 26px;
+  }
+}
+@media (max-width: 640px) {
+  .cs-strip {
+    column-gap: 10px;
+    padding: 12px;
+  }
+  .cs-cell b {
+    font-size: 22px;
+  }
+  .cl-tbl th[scope="row"] {
+    min-width: 140px;
+  }
+  .cl-barcol {
+    min-width: 80px;
+  }
+  /* phones: step, bar, total, trades, sharpe, plus whichever column the post's claim is about */
+  .cl-tbl tr > :nth-child(4):not(.hl),
+  .cl-tbl tr > :nth-child(5):not(.hl),
+  .cl-tbl tr > :nth-child(7):not(.hl),
+  .cl-tbl tr > :nth-child(8):not(.hl) {
+    display: none;
+  }
+}
+
+@media print {
+  #claim,
+  #killers,
+  .cs-strip,
+  .cl-block,
+  .kl-grid > .fd {
+    break-inside: avoid;
+  }
+  .cl-form,
+  .cl-whatif,
+  .cl-cta,
+  .kl-go {
+    display: none;
+  }
 }

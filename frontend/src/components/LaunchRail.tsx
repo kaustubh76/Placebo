@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { MAX_SOURCE_CHARS, getHealth } from "../api";
 import { detectFormat, scopeWarning } from "../format";
 import type { ClaimSpec, ExampleStrategy, TrialSpec } from "../types";
-import { ClaimInput, claimToSend } from "./ClaimPanels";
+import { ClaimInput, claimToSend, exampleHook } from "./ClaimPanels";
 
 const STORAGE_KEY = "placebo.form.v2";
 
@@ -96,13 +96,22 @@ export function LaunchRail({
   busy,
   error,
   onSubmit,
+  preselect = null,
+  openClaimSignal = 0,
 }: {
   examples: ExampleStrategy[];
   busy: boolean;
   error: string | null;
   onSubmit: (spec: TrialSpec) => void;
+  /** an example id to load once the list is known (deep link /?example=<id>) */
+  preselect?: string | null;
+  /** bump to open the claim fields (deep link /?claim=1, "put its claim on trial" prompts) */
+  openClaimSignal?: number;
 }) {
   const reduce = useReducedMotion();
+  // reel-style examples carry the post's claim: they get their own row with the claim as the hook
+  const feed = useMemo(() => examples.filter((e) => !!e.claim?.metric), [examples]);
+  const codeExamples = useMemo(() => examples.filter((e) => !e.claim?.metric), [examples]);
   const [form, setForm] = useState<FormState>(loadForm);
   const [focused, setFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -192,6 +201,17 @@ export function LaunchRail({
     });
   }
 
+  // a deep link names an example: load it once, as if its chip had been clicked
+  const preselected = useRef<string | null>(null);
+  useEffect(() => {
+    if (!preselect || preselected.current === preselect) return;
+    const ex = examples.find((e) => e.id === preselect);
+    if (!ex) return;
+    preselected.current = preselect;
+    loadExample(ex);
+    // loadExample is a plain function of this render; the example list and id decide when to run
+  }, [preselect, examples]);
+
   function submit() {
     if (!canSubmit) return;
     onSubmit({
@@ -238,9 +258,29 @@ export function LaunchRail({
       transition={{ type: "spring", stiffness: 220, damping: 28 }}
       className={`launch ${expanded ? "expanded" : ""}`}
     >
+      {feed.length > 0 && (
+        <div className="launch-specimens launch-feed" role="group" aria-label="Claims from strategy posts">
+          <span className="micro launch-try">from the feed</span>
+          {feed.map((ex) => (
+            <button
+              key={ex.id}
+              type="button"
+              className={`specimen feed-chip ${activeExample === ex.id ? "on" : ""}`}
+              aria-label={`${ex.title}: the post claimed ${exampleHook(ex)}`}
+              onClick={() => loadExample(ex)}
+              onMouseEnter={() => setHint(ex.hint ?? null)}
+              onMouseLeave={() => setHint(activeExample ? examples.find((e) => e.id === activeExample)?.hint ?? null : null)}
+              onFocus={() => setHint(ex.hint ?? null)}
+            >
+              <span className="feed-hook">{exampleHook(ex)}</span>
+              {ex.title}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="launch-specimens">
-        {examples.length > 0 && <span className="micro launch-try">try</span>}
-        {examples.map((ex) => (
+        {codeExamples.length > 0 && <span className="micro launch-try">try</span>}
+        {codeExamples.map((ex) => (
           <button
             key={ex.id}
             type="button"
@@ -379,7 +419,9 @@ export function LaunchRail({
         </div>
       </div>
 
-      {expanded && <ClaimInput value={claim} onChange={setClaim} />}
+      {(expanded || openClaimSignal > 0 || !!claim) && (
+        <ClaimInput value={claim} onChange={setClaim} openSignal={openClaimSignal} />
+      )}
 
       <AnimatePresence>
         {settingsOpen && (

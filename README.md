@@ -68,7 +68,22 @@ Then, on every finished trial:
   - **An evidence fingerprint**.
 
   All of it is descriptive. The verdict never moves, and the re-run refuses to answer if the cached
-  data no longer matches the trial exactly. Three reel-style examples are on the trial page.
+  data no longer matches the trial exactly.
+
+  Where it shows:
+  - A trial filed with a claim opens with it: a before/after strip in the verdict hero, and the
+    claim panel right after the vital signs. Other trials get a compact "what a post would show" lower
+    on the page.
+  - Three reel-style claims sit in a "from the feed" row on the trial page. `/?example=<id>` opens one
+    directly, and `/?claim=1` opens the claim fields.
+- **Sharing** — every trial link unfurls with a 1200×630 PNG card (`og:image`; most platforms ignore
+  SVG previews). For claim trials, the link title reads "Claimed +44.54% → −92.3% after costs".
+  The report adds:
+  - **copy post**: a ready caption with the numbers, the link and the disclaimer;
+  - **card ↓**: a 1080×1350 image for a post or story;
+  - a native **share** sheet on phones.
+
+  Test rules, not people: no creator names anywhere.
 
 | Paste a strategy | Strategy library | Strategy Doctor on the library |
 |---|---|---|
@@ -196,7 +211,8 @@ Protocol **v2** (two-arm design) was registered on 2026-12-16, before any v2 cor
 | POST | `/api/trials/{id}/enroll` | Start a paper forward trial; `GET /api/forward` (leaderboard), `GET /api/forward/{run_id}` |
 | POST | `/api/trials/{id}/dosage` | "If I invest $X": `{capital, horizon_days, max_drawdown_pct}` → outcome ranges + sizing |
 | GET | `/api/library` | Pre-registered strategy library: registry + every trial's verdict, Doctor treatment and forward status |
-| GET | `/api/trials/{id}/preview.svg` | Share preview image (stamp + histogram) |
+| GET | `/api/trials/{id}/card.png` | Link-preview card, 1200×630 PNG (og:image); claim trials show the claimed vs measured numbers |
+| GET | `/api/trials/{id}/preview.svg` | Share preview image (stamp + histogram; kept for older links) |
 | GET | `/api/trials` | Recent trials |
 | GET | `/api/scoreboard` | Public trials summary + totals |
 | GET | `/api/examples` | Built-in example strategies |
@@ -212,6 +228,7 @@ backend/
   verdict.py          pre-registered gates E1–E6, diagnosis priority, deterministic fallback summary
   findings.py         ranked, number-backed findings + treatment codes + number-grounding check
   claim.py            claim on trial: honest-N what-ifs, six killers, fingerprint, step decomposition
+  share_card.py       link-preview PNG card (Pillow); fonts in assets/fonts (Inter, JetBrains Mono; SIL OFL)
   doctor.py           Strategy Doctor: Ultra-fast treatments, train/validation/sealed-holdout selection
   live/feed.py        Binance public closed klines (no keys) joined to the cached history
   live/forward.py     paper forward trials, drift band, background refresh loop
@@ -307,7 +324,7 @@ close-only exit semantics. The claim layer adds:
 - break-even tries bracketing the threshold;
 - the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict.
 
-The suite is hermetic: no API keys, no network, no cached klines (118 tests).
+The suite is hermetic: no API keys, no network, no cached klines (123 tests).
 
 CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
 build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so

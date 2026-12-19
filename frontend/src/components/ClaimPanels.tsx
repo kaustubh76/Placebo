@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, claimCheck } from "../api";
 import { fmtInt } from "../format";
 import { scrollReachable } from "../hooks";
+import { Link } from "../router";
 import type {
   ClaimCheck,
   ClaimMetric,
   ClaimSpec,
   ClaimStepMetrics,
+  ExampleStrategy,
   HonestN,
   Killer,
   KillerStatus,
@@ -14,9 +16,11 @@ import type {
   TransplantInfo,
   TrialReport,
 } from "../types";
+import { Disclosure } from "./Disclosure";
 
 /* Claim on trial: what a posted backtest is made of, next to this trial's evidence.
-   Everything here is descriptive; the verdict above it never changes. */
+   Everything here is descriptive; the verdict above it never changes. Lists reuse the findings
+   idiom (.fd rows) and the system's tone classes, so nothing here looks like a second product. */
 
 export const CLAIM_METRICS: { id: ClaimMetric; label: string; unit: string }[] = [
   { id: "total_return_pct", label: "total return", unit: "%" },
@@ -26,10 +30,11 @@ export const CLAIM_METRICS: { id: ClaimMetric; label: string; unit: string }[] =
   { id: "sharpe", label: "Sharpe ratio", unit: "" },
 ];
 
+// ============================================================================ formatting
 /** A percent value that is already ×100 ("+5,288%", "−36.2%"). */
-function pp(v: number | null | undefined, signed = true): string {
+export function pp(v: number | null | undefined, signed = true): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
-  const digits = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 100 ? 0 : 1;
+  const digits = Math.abs(v) >= 100 ? 0 : 1;
   const s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   if (!signed) return `${v < 0 ? "−" : ""}${s}%`;
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${s}%`;
@@ -40,10 +45,22 @@ function num(v: number | null | undefined, digits = 2): string {
   return `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}`;
 }
 
-function metricValue(metric: ClaimMetric, v: number | null | undefined): string {
+export function metricValue(metric: ClaimMetric, v: number | null | undefined): string {
   if (metric === "profit_factor" || metric === "sharpe") return num(v, 2);
   if (metric === "win_rate_pct") return pp(v, false);
   return pp(v);
+}
+
+/** The post's own number, quoted as entered (never rounded). */
+export function claimedValue(metric: ClaimMetric, v: number): string {
+  const t = Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 6 });
+  if (metric === "profit_factor" || metric === "sharpe") return `${v < 0 ? "−" : ""}${t}`;
+  if (metric === "win_rate_pct") return `${t}%`;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${t}%`;
+}
+
+export function metricLabel(metric: ClaimMetric): string {
+  return CLAIM_METRICS.find((m) => m.id === metric)?.label ?? metric;
 }
 
 /** A share as a percent that never rounds onto 0% or 100% when it is not exactly that. */
@@ -52,14 +69,6 @@ function sharePct(x: number): string {
   if (v > 99 && v < 100) return `${Math.floor(v * 10) / 10}%`;
   if (v > 0 && v < 1) return `${Math.ceil(v * 10) / 10}%`;
   return `${Math.round(v)}%`;
-}
-
-/** The post's own number, quoted as entered (never rounded). */
-function claimedValue(metric: ClaimMetric, v: number): string {
-  const t = Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 6 });
-  if (metric === "profit_factor" || metric === "sharpe") return `${v < 0 ? "−" : ""}${t}`;
-  if (metric === "win_rate_pct") return `${t}%`;
-  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${t}%`;
 }
 
 function bigN(n: number | "unbounded" | null | undefined): string {
@@ -77,13 +86,96 @@ function day(ts: string | null | undefined): string {
   return d.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
 }
 
-/** A bar timestamp as "YYYY-MM-DD HH:MM UTC". */
 function stamp(ts: string): string {
   return `${ts.replace("T", " ").slice(0, 16)} UTC`;
 }
 
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+const market = (asset?: string, tf?: string) => `${(asset ?? "").replace("USDT", "")} ${tf ?? ""}`.trim();
+
+// ============================================================================ the shared fetch
+export interface ClaimCheckState {
+  res: ClaimCheck | null;
+  busy: boolean;
+  err: string | null;
+  applied: ClaimSpec;
+  apply: (c: ClaimSpec) => void;
+}
+
+/** One claim-check request per report view, shared by the hero strip and the panel. */
+export function useClaimCheck(report: TrialReport, trialId: string, demo: boolean): ClaimCheckState {
+  const stored = report.input?.claim ?? null;
+  const hasStrategy = !!report.translation?.strategy;
+  const [applied, setApplied] = useState<ClaimSpec>(() => stored ?? {});
+  const [res, setRes] = useState<ClaimCheck | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+  useEffect(() => {
+    if (demo || !hasStrategy) return;
+    const my = ++seq.current;
+    setBusy(true);
+    setErr(null);
+    claimCheck(trialId, applied)
+      .then((r) => my === seq.current && setRes(r))
+      .catch((e) => my === seq.current && setErr(e instanceof ApiError ? e.message : "the claim check failed"))
+      .finally(() => my === seq.current && setBusy(false));
+  }, [trialId, applied, demo, hasStrategy]);
+  const apply = useCallback((c: ClaimSpec) => setApplied(c), []);
+  return { res, busy, err, applied, apply };
+}
+
+/** The claim this report was filed with, if it names a metric and a value. */
+export function filedClaim(report: TrialReport): (ClaimSpec & { metric: ClaimMetric; value: number }) | null {
+  const c = report.input?.claim;
+  if (!c?.metric || c.value === null || c.value === undefined) return null;
+  return c as ClaimSpec & { metric: ClaimMetric; value: number };
+}
+
+/** The same metric measured with real fills and costs: from the claim check, or (total return
+ *  only) the stored candidate, which the check reproduces exactly. */
+export function measuredNet(report: TrialReport, res: ClaimCheck | null, metric: ClaimMetric): number | null {
+  const fromCheck = res?.claim?.metric === metric ? res.claim.measured.net : undefined;
+  if (fromCheck !== undefined && fromCheck !== null) return fromCheck;
+  const net = res?.steps?.find((s) => s.id === "net");
+  if (net && net[metric] !== undefined) return net[metric] as number | null;
+  if (metric === "total_return_pct" && report.candidate?.total_return != null) return report.candidate.total_return * 100;
+  return null;
+}
+
+// ============================================================================ hero strip
+export function ClaimStrip({ report, res, busy }: { report: TrialReport; res: ClaimCheck | null; busy: boolean }) {
+  const c = filedClaim(report);
+  if (!c) return null;
+  const net = measuredNet(report, res, c.metric);
+  const bh = res?.benchmarks?.buy_hold;
+  const bhVal = c.metric === "total_return_pct" ? bh?.total_return_pct : c.metric === "monthly_return_pct" ? bh?.monthly_return_pct : null;
+  const where = market(report.input?.asset, report.input?.timeframe);
+  const foot = [
+    c.note ? `claimed on ${c.note.replace(/^a reel:\s*/i, "")}` : null,
+    bhVal !== null && bhVal !== undefined ? `buy & hold over the same window ${pp(bhVal)}` : null,
+  ].filter(Boolean);
+  return (
+    <div className="cs-strip" role="group" aria-label="The post's claim against this trial">
+      <div className="cs-cell">
+        <span className="micro">the post claimed</span>
+        <b>{claimedValue(c.metric, c.value)}</b>
+        <span className="cs-sub">{metricLabel(c.metric)}</span>
+      </div>
+      <span className="cs-arrow" aria-hidden="true">
+        →
+      </span>
+      <div className="cs-cell cs-measured">
+        <span className="micro">same rules · real fills + costs</span>
+        <b>{net === null ? (busy ? "…" : "—") : metricValue(c.metric, net)}</b>
+        <span className="cs-sub">{where}</span>
+      </div>
+      {foot.length > 0 && <p className="cs-foot">{foot.join(" · ")}</p>}
+    </div>
+  );
 }
 
 // ============================================================================ trust chips (hero)
@@ -122,52 +214,48 @@ export function TrustChips({ report }: { report: TrialReport }) {
   );
 }
 
-// ============================================================================ six killers
-const STATUS_GLYPH: Record<KillerStatus, string> = { checked: "✓", flagged: "!", partial: "◐", "not covered": "–" };
+// ============================================================================ six killers (findings idiom)
+const KILLER_TONE: Record<KillerStatus, { sev: string; label: string }> = {
+  checked: { sev: "positive", label: "checked" },
+  flagged: { sev: "warning", label: "flagged" },
+  partial: { sev: "info", label: "partly" },
+  "not covered": { sev: "info", label: "not covered" },
+};
 
 export function KillersPanel({ killers, onOpenEvidence }: { killers: Killer[]; onOpenEvidence?: (key: string) => void }) {
   const open = (k: Killer) => {
     if (!k.anchor) return;
     if (k.anchor === "safety") onOpenEvidence?.("safety");
-    else scrollTo({ flags: "claim-flags", histogram: "lookalikes", gates: "vitals", edge: "edge" }[k.anchor] ?? k.anchor);
+    else scrollTo({ flags: "claim", histogram: "lookalikes", gates: "vitals", edge: "edge" }[k.anchor] ?? k.anchor);
   };
-  const counts = killers.reduce<Record<string, number>>((a, k) => ({ ...a, [k.status]: (a[k.status] ?? 0) + 1 }), {});
+  const flagged = killers.filter((k) => k.status === "flagged").length;
   return (
     <section className="result-sec" id="killers">
       <div className="sec-head">
         <h2 className="micro">six ways a backtest lies</h2>
         <span className="micro">
-          {[
-            counts.checked ? `${counts.checked} checked` : null,
-            counts.flagged ? `${counts.flagged} flagged` : null,
-            counts.partial ? `${counts.partial} partly covered` : null,
-            counts["not covered"] ? `${counts["not covered"]} not covered` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          the same evidence, in backtest-video terms · {flagged ? `${flagged} flagged` : "none flagged"}
         </span>
       </div>
-      <ol className="kl-list">
-        {killers.map((k) => (
-          <li key={k.id} className={`kl-row ${k.status.replace(" ", "-")}`}>
-            <span className="kl-glyph" aria-hidden="true">
-              {STATUS_GLYPH[k.status]}
-            </span>
-            <div className="kl-body">
-              <h3 className="kl-name">
-                {k.name}
-                <span className="kl-status micro">{k.status}</span>
-              </h3>
-              <p>{k.detail}</p>
+      <div className="fd-list kl-grid">
+        {killers.map((k) => {
+          const t = KILLER_TONE[k.status];
+          return (
+            <div key={k.id} className={`fd ${t.sev}`}>
+              <span className={`fd-sev ${t.sev}`}>{t.label}</span>
+              <div className="fd-body">
+                <h3>{k.name}</h3>
+                <p>{k.detail}</p>
+                {k.anchor && (
+                  <button type="button" className="text-btn kl-go" onClick={() => open(k)}>
+                    see the evidence →
+                  </button>
+                )}
+              </div>
             </div>
-            {k.anchor && (
-              <button type="button" className="text-btn kl-go" onClick={() => open(k)} aria-label={`See the evidence for ${k.name}`}>
-                evidence →
-              </button>
-            )}
-          </li>
-        ))}
-      </ol>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -175,19 +263,23 @@ export function KillersPanel({ killers, onOpenEvidence }: { killers: Killer[]; o
 // ============================================================================ evidence rows
 export function SourceFlagList({ flags }: { flags: SourceFlag[] }) {
   return (
-    <ul className="sf-list">
+    <div className="fd-list sf-list">
       {flags.map((f, i) => (
-        <li key={`${f.rule}-${i}`} className={`sf-row ${f.severity}`}>
-          <div className="sf-head">
-            <span className="sf-sev micro">{f.severity === "warning" ? "! warning" : "i note"}</span>
-            <strong>{f.title}</strong>
-            {f.line != null && <span className="micro">line {f.line}</span>}
+        <div key={`${f.rule}-${i}`} className={`fd ${f.severity === "warning" ? "warning" : "info"}`}>
+          <span className={`fd-sev ${f.severity === "warning" ? "warning" : "info"}`}>
+            {f.severity === "warning" ? "flatters it" : "note"}
+          </span>
+          <div className="fd-body">
+            <h3>{f.title}</h3>
+            <code className="sf-token">
+              {f.line != null ? `line ${f.line} · ` : ""}
+              {f.token}
+            </code>
+            <p>{f.consequence}</p>
           </div>
-          <code className="sf-token">{f.token}</code>
-          <p>{f.consequence}</p>
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -203,7 +295,7 @@ export function FingerprintBody({ report }: { report: TrialReport }) {
   );
 }
 
-// ============================================================================ claim panel
+// ============================================================================ claim panel parts
 interface FormState {
   metric: ClaimMetric | "";
   value: string;
@@ -226,12 +318,7 @@ function toSpec(f: FormState): ClaimSpec | null {
   if ((f.metric === "") !== (value === null)) return null;
   const tries = f.tries.trim() === "" ? null : Number(f.tries);
   if (tries !== null && (!Number.isInteger(tries) || tries < 0)) return null;
-  return {
-    metric: f.metric || null,
-    value,
-    note: f.note.trim() || null,
-    declared_tries: tries,
-  };
+  return { metric: f.metric || null, value, note: f.note.trim() || null, declared_tries: tries };
 }
 
 function TransplantBanner({ tp }: { tp: TransplantInfo }) {
@@ -261,7 +348,6 @@ interface BarRow {
   value: number | null;
   context?: boolean;
   m?: ClaimStepMetrics;
-  extra?: string;
 }
 
 function Waterfall({ rows, highlight }: { rows: BarRow[]; highlight: ClaimMetric | null }) {
@@ -303,13 +389,10 @@ function Waterfall({ rows, highlight }: { rows: BarRow[]; highlight: ClaimMetric
                   <span className="cl-detail">{r.detail}</span>
                 </th>
                 <td className="cl-barcol">
-                  <div className="cl-track" title={`${r.label}: ${pp(v)}${r.extra ? ` · ${r.extra}` : ""}`}>
+                  <div className="cl-track" title={`${r.label}: ${pp(v)}`}>
                     <i className="cl-zero" style={{ left: `${zero}%` }} />
                     {v !== null && (
-                      <i
-                        className={`cl-bar ${v < 0 ? "neg" : "pos"}`}
-                        style={{ left: `${left}%`, width: `max(2px, ${width}%)` }}
-                      />
+                      <i className={`cl-bar ${v < 0 ? "neg" : "pos"}`} style={{ left: `${left}%`, width: `max(2px, ${width}%)` }} />
                     )}
                   </div>
                 </td>
@@ -329,119 +412,140 @@ function Waterfall({ rows, highlight }: { rows: BarRow[]; highlight: ClaimMetric
   );
 }
 
-function HonestNBlock({ hn, onTries, busy, tries }: { hn: HonestN; onTries: (n: number | null) => void; busy: boolean; tries: string }) {
+function honestHeadline(hn: HonestN): string {
+  const be = hn.breakeven_n;
+  if (!hn.reliable) return `Not judged: ${hn.note}.`;
+  if (be === null) return `It already fails at N = ${fmtInt(hn.n_in_dsr)}: deflated Sharpe ${num(hn.dsr, 3)}, needs ${hn.threshold}.`;
+  if (be !== "unbounded" && !hn.passes_now)
+    return `It fails at N = ${fmtInt(hn.n_in_dsr)} (deflated Sharpe ${num(hn.dsr, 3)}, needs ${hn.threshold}); it would only have passed had at most ${bigN(be)} variants been tried.`;
+  if (be === "unbounded") return "More variants tried would not lower its deflated Sharpe: its look-alikes' Sharpes barely spread.";
+  return `It would still pass with up to ${bigN(be)} variants tried; now N = ${fmtInt(hn.n_in_dsr)} (${fmtInt(
+    hn.n_lookalikes ?? 0,
+  )} look-alikes${hn.lineage_tries ? ` + ${fmtInt(hn.lineage_tries)} earlier tries` : ""}). A post that kept the best of more variants than that would not.`;
+}
+
+function HonestNBlock({ hn, onTries, busy, tries, demo }: { hn: HonestN; onTries: (n: number | null) => void; busy: boolean; tries: string; demo?: boolean }) {
   const [draft, setDraft] = useState(tries);
   useEffect(() => setDraft(tries), [tries]);
-  const be = hn.breakeven_n;
-  let headline: string;
-  if (!hn.reliable) {
-    headline = `Not judged: ${hn.note}.`;
-  } else if (be === null) {
-    headline = `It already fails at N = ${fmtInt(hn.n_in_dsr)}: deflated Sharpe ${num(hn.dsr, 3)}, needs ${hn.threshold}.`;
-  } else if (be !== "unbounded" && !hn.passes_now) {
-    headline = `It fails at N = ${fmtInt(hn.n_in_dsr)} (deflated Sharpe ${num(hn.dsr, 3)}, needs ${hn.threshold}); it would only have passed had at most ${bigN(be)} variants been tried.`;
-  } else if (be === "unbounded") {
-    headline = "More variants tried would not lower its deflated Sharpe: its look-alikes' Sharpes barely spread.";
-  } else {
-    headline = `It would still pass with up to ${bigN(be)} variants tried; now N = ${fmtInt(hn.n_in_dsr)} (${fmtInt(
-      hn.n_lookalikes ?? 0,
-    )} look-alikes${hn.lineage_tries ? ` + ${fmtInt(hn.lineage_tries)} earlier tries` : ""}). A post that kept the best of more variants than that would not.`;
-  }
   const wi = hn.what_if;
   return (
     <div className="cl-block">
       <h3 className="cl-h3">How many hidden tries can it absorb?</h3>
-      <p className="cl-lead">{headline}</p>
-      <form
-        className="cl-whatif"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const n = draft.trim() === "" ? null : Number(draft);
-          if (n === null || (Number.isInteger(n) && n >= 0)) onTries(n);
-        }}
-      >
-        <label>
-          <span className="micro">variants the author tried before posting</span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-            value={draft}
-            placeholder="e.g. 4"
-            onChange={(e) => setDraft(e.target.value)}
-          />
-        </label>
-        <button type="submit" className="text-btn" disabled={busy}>
-          {busy ? "checking…" : "what if →"}
-        </button>
-      </form>
+      <p className="cl-lead">{honestHeadline(hn)}</p>
+      {/* the what-if only matters while it passes: more tries cannot rescue a failing result */}
+      {!demo && hn.passes_now && (
+        <form
+          className="cl-whatif"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = draft.trim() === "" ? null : Number(draft);
+            if (n === null || (Number.isInteger(n) && n >= 0)) onTries(n);
+          }}
+        >
+          <label>
+            <span className="micro">variants the author tried before posting</span>
+            <input type="number" min={0} step={1} inputMode="numeric" value={draft} placeholder="e.g. 4" onChange={(e) => setDraft(e.target.value)} />
+          </label>
+          <button type="submit" className="text-btn" disabled={busy}>
+            {busy ? "checking…" : "what if →"}
+          </button>
+        </form>
+      )}
       {wi && (
-        <p className={`cl-whatif-out ${wi.e2_would_pass ? "good" : "bad"}`} aria-live="polite">
-          With {fmtInt(wi.declared_tries)} more: N = {fmtInt(wi.n)}, deflated Sharpe {num(wi.dsr, 3)} — gate E2 would{" "}
-          {wi.e2_would_pass ? "still pass" : "fail"}. A what-if only: the verdict above does not change.
+        <p className={`cl-whatif-out ${wi.e2_would_pass ? "good" : "warn-txt"}`} aria-live="polite">
+          With {fmtInt(wi.declared_tries)} more: N = {fmtInt(wi.n)}, deflated Sharpe {num(wi.dsr, 3)}: gate E2 would{" "}
+          {wi.e2_would_pass ? "still pass" : "fail"}. A what-if only; the verdict above does not change.
         </p>
       )}
     </div>
   );
 }
 
+function ClaimForm({ initial, busy, onApply }: { initial: ClaimSpec; busy: boolean; onApply: (c: ClaimSpec) => void }) {
+  const [form, setForm] = useState<FormState>(() => toForm(initial));
+  const spec = toSpec(form);
+  return (
+    <form
+      className="cl-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (spec) onApply({ ...spec, declared_tries: initial.declared_tries ?? null });
+      }}
+    >
+      <div className="cl-fields">
+        <label>
+          <span className="micro">claimed</span>
+          <select value={form.metric} onChange={(e) => setForm((f) => ({ ...f, metric: e.target.value as FormState["metric"] }))}>
+            <option value="">metric…</option>
+            {CLAIM_METRICS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="micro">value{form.metric && CLAIM_METRICS.find((m) => m.id === form.metric)?.unit ? " (%)" : ""}</span>
+          <input type="number" step="any" inputMode="decimal" value={form.value} placeholder="e.g. 44.54" onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} />
+        </label>
+        <label className="cl-wide">
+          <span className="micro">where it was claimed (market, timeframe, period)</span>
+          <input type="text" maxLength={280} value={form.note} placeholder="e.g. NIFTY 15m, 392 trades" onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
+        </label>
+        <button type="submit" className="cl-go" disabled={!spec || busy}>
+          {busy ? "checking…" : "compare"}
+        </button>
+      </div>
+      {!spec && <p className="micro warn-txt cl-warn">a claimed value needs a metric, and a metric needs a value</p>}
+    </form>
+  );
+}
+
+// ============================================================================ claim panel
+/**
+ * variant "lead": the trial was filed with a claim; the panel answers it first (placed right after
+ * the vital signs). variant "compact": no claim; a short "what a post would show" lower on the page.
+ */
 export function ClaimPanel({
   report,
-  trialId,
   demo,
+  cc,
+  variant,
 }: {
   report: TrialReport;
-  trialId: string;
   demo?: boolean;
+  cc: ClaimCheckState;
+  variant: "lead" | "compact";
 }) {
   const derived = report.derived;
   const flags = derived?.source_flags ?? [];
-  const stored = report.input?.claim ?? null;
   const hasStrategy = !!report.translation?.strategy;
-  const [form, setForm] = useState<FormState>(() => toForm(stored));
-  const [applied, setApplied] = useState<ClaimSpec>(() => stored ?? {});
-  const [res, setRes] = useState<ClaimCheck | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const seq = useRef(0);
-
-  useEffect(() => {
-    if (demo || !hasStrategy) return;
-    const my = ++seq.current;
-    setBusy(true);
-    setErr(null);
-    claimCheck(trialId, applied)
-      .then((r) => my === seq.current && setRes(r))
-      .catch((e) => my === seq.current && setErr(e instanceof ApiError ? e.message : "claim check failed"))
-      .finally(() => my === seq.current && setBusy(false));
-  }, [trialId, applied, demo, hasStrategy]);
-
+  const { res, busy, err, applied, apply } = cc;
   const tp = res?.transplant ?? derived?.transplant;
   const hn = res?.honest_n ?? derived?.honest_n ?? null;
-  const spec = toSpec(form);
-  const metric = (res?.claim?.metric ?? null) as ClaimMetric | null;
+  const c = res?.claim;
+  const w = res?.window;
+  const rt = res?.benchmarks?.random_timing;
+  const metric = (c?.metric ?? null) as ClaimMetric | null;
+  const filed = filedClaim(report);
 
   const rows = useMemo<BarRow[]>(() => {
     if (!res?.available || !res.steps || !res.benchmarks) return [];
-    const out: BarRow[] = res.steps.map((s) => ({
-      key: s.id, label: s.label, detail: s.detail, value: s.total_return_pct, m: s,
-    }));
+    const out: BarRow[] = res.steps.map((s) => ({ key: s.id, label: s.label, detail: s.detail, value: s.total_return_pct, m: s }));
     const bh = res.benchmarks.buy_hold;
-    // a benchmark has no trades to count: win rate and profit factor would be meaningless
     const bhM: ClaimStepMetrics = { ...bh, trades: 0, win_rate_pct: null, profit_factor: null };
     out.push({ key: "bh", label: bh.label, detail: "for comparison: always in the market, no costs", value: bh.total_return_pct, m: bhM, context: true });
-    const rt = res.benchmarks.random_timing;
-    if (rt.n > 0) {
+    const r = res.benchmarks.random_timing;
+    if (r.n > 0) {
       out.push({
         key: "rt",
         label: "Random timing, same exposure",
-        detail: `median of ${rt.n} seeded paths with ${fmtInt(rt.trade_count_matched)} trades, same costs; 95th percentile ${pp(rt.p95_total_return_pct)}`,
-        value: rt.median_total_return_pct ?? null,
+        detail: `median of ${r.n} seeded paths with ${fmtInt(r.trade_count_matched)} trades, same costs; 95th percentile ${pp(r.p95_total_return_pct)}`,
+        value: r.median_total_return_pct ?? null,
         context: true,
         m: {
-          total_return_pct: rt.median_total_return_pct ?? null, cagr_pct: null, monthly_return_pct: null,
-          max_drawdown_pct: null, trades: 0, win_rate_pct: null, profit_factor: null, sharpe: rt.median_sharpe ?? null,
+          total_return_pct: r.median_total_return_pct ?? null, cagr_pct: null, monthly_return_pct: null,
+          max_drawdown_pct: null, trades: 0, win_rate_pct: null, profit_factor: null, sharpe: r.median_sharpe ?? null,
         },
       });
     }
@@ -449,25 +553,77 @@ export function ClaimPanel({
   }, [res]);
 
   if (!hasStrategy && !flags.length && !tp?.transplanted) return null;
-  const w = res?.window;
-  const c = res?.claim;
-  const rt = res?.benchmarks?.random_timing;
+  const lead = variant === "lead";
+  const steps = res?.steps;
+  const post = steps?.find((s) => s.id === "post_style")?.total_return_pct ?? null;
+  const net = steps?.find((s) => s.id === "net")?.total_return_pct ?? null;
+
+  const flagsBlock = flags.length > 0 && <SourceFlagList flags={flags} />;
+  // only when there are stops to re-check: "nothing to compare" is noise, not evidence
+  const exitBlock = res?.exit_semantics?.applicable && hasStrategy && (
+    res.exit_semantics.applicable ? (
+      <>
+        <p className="cl-lead">
+          Checked on closes (this trial): {pp(res.exit_semantics.total_return_close_pct)}, Sharpe {num(res.exit_semantics.sharpe_close)}. As
+          live resting orders: {pp(res.exit_semantics.total_return_intrabar_pct)}, Sharpe {num(res.exit_semantics.sharpe_intrabar)};{" "}
+          {fmtInt(res.exit_semantics.intrabar_exits)} of {fmtInt(res.exit_semantics.trades_intrabar)} exits trigger inside a bar.
+        </p>
+        {res.exit_semantics.first_difference && (
+          <p className="cl-note">
+            First difference: the trade entered {day(res.exit_semantics.first_difference.entry_time)} exits at{" "}
+            {stamp(res.exit_semantics.first_difference.intrabar_exit_time)} inside the bar instead of{" "}
+            {stamp(res.exit_semantics.first_difference.close_exit_time)}. Rules: {res.exit_semantics.rules}.
+          </p>
+        )}
+      </>
+    ) : (
+      <p className="cl-note">Not re-simulated: {res.exit_semantics.reason}.</p>
+    )
+  );
+  const exitHint = res?.exit_semantics?.applicable
+    ? `${pp(res.exit_semantics.total_return_close_pct)} on closes → ${pp(res.exit_semantics.total_return_intrabar_pct)} live`
+    : "no stops to re-check";
+  const honest = hn && (
+    <HonestNBlock
+      hn={hn}
+      demo={demo}
+      busy={busy}
+      tries={applied.declared_tries != null ? String(applied.declared_tries) : ""}
+      onTries={(n) => apply({ ...applied, declared_tries: n })}
+    />
+  );
+  const form = hasStrategy && !demo && <ClaimForm key={JSON.stringify(applied)} initial={applied} busy={busy} onApply={apply} />;
+  const table = rows.length > 0 && w && (
+    <>
+      <p className="micro cl-window">
+        same rules · {fmtInt(w.bars)} bars · {day(w.start)} → {day(w.end)} ({w.years} years) · the costed row reproduces the trial exactly
+      </p>
+      <Waterfall rows={rows} highlight={metric} />
+      {rt?.strategy_beats_share != null && (
+        <p className="cl-note">
+          Over the whole window its net return beats {sharePct(rt.strategy_beats_share)} of random timing with the same exposure and
+          turnover. The verdict's timing test (gate E1) uses the in-sample period only.
+        </p>
+      )}
+      {res?.fill_timing_note && <p className="cl-note">{res.fill_timing_note}</p>}
+    </>
+  );
 
   return (
-    <section className="result-sec" id="claim">
+    <section className={`result-sec cl-sec ${lead ? "lead" : "compact"}`} id="claim">
       <div className="sec-head">
-        <h2 className="micro">claim on trial</h2>
-        <span className="micro">what a posted backtest is made of · descriptive, the verdict does not move</span>
+        <h2 className="micro">{lead ? "the claim, on trial" : "what a post would show"}</h2>
+        <span className="micro">same rules, re-run on this trial's bars · descriptive, the verdict does not move</span>
       </div>
 
       {tp?.transplanted && <TransplantBanner tp={tp} />}
 
-      {c && w && (
+      {lead && c && w && (
         <p className="cl-lead cl-claimline">
           The post claimed <b>{claimedValue(c.metric, c.claimed)}</b> {c.label}
-          {c.note ? ` (${c.note})` : ""}. The same rules on {w.asset.replace("USDT", "")} {w.timeframe},{" "}
-          {day(w.start)} → {day(w.end)}: <b>{metricValue(c.metric, c.measured.post_style)}</b> as a post would
-          show it, <b>{metricValue(c.metric, c.measured.net)}</b> after costs
+          {c.note ? ` (${c.note})` : ""}. The same rules on {market(w.asset, w.timeframe)}, {day(w.start)} → {day(w.end)}:{" "}
+          <b>{metricValue(c.metric, c.measured.post_style)}</b> as a post would show it, <b>{metricValue(c.metric, c.measured.net)}</b> after
+          costs
           {c.measured.intrabar != null ? (
             <>
               , <b>{metricValue(c.metric, c.measured.intrabar)}</b> with live stops
@@ -476,138 +632,92 @@ export function ClaimPanel({
           .
         </p>
       )}
+      {!lead && post !== null && net !== null && (
+        <p className="cl-lead">
+          As a post would show it (fills at the signal close, no costs) these rules make <b>{pp(post)}</b>; with real fills and costs,{" "}
+          <b>{pp(net)}</b>.
+        </p>
+      )}
 
-      {busy && !res && <p className="micro cl-wait">re-running the strategy on the trial's own bars…</p>}
-      {err && <p className="cl-error">{err}</p>}
+      {demo && (
+        <p className="cl-note cl-demo">
+          Preview state. In a real trial this section re-runs the same rules on the trial's own bars, step by step: as a post
+          would show it, with real fills, with fees and slippage, and with live stops, next to buy &amp; hold and random timing
+          with the same exposure. The costed step must reproduce the trial exactly, or the check refuses to answer.
+        </p>
+      )}
+      {busy && !res && !demo && <p className="micro cl-wait">re-running the strategy on the trial's own bars…</p>}
+      {err && <p className="cl-error warn-txt">{err}</p>}
       {res && !res.available && (
-        <p className="cl-unavail">
+        <p className="cl-error warn-txt">
           {res.reason === "data_changed"
             ? "The market data on this server no longer matches the bars this trial saw, so its decomposition can't be reproduced. The stored verdict stands."
             : res.detail || res.reason}
         </p>
       )}
 
-      {rows.length > 0 && w && (
+      {table}
+
+      {lead ? (
         <>
-          <p className="micro cl-window">
-            same rules · {fmtInt(w.bars)} bars · {day(w.start)} → {day(w.end)} ({w.years} years) · the costed row
-            reproduces the trial exactly
-          </p>
-          <Waterfall rows={rows} highlight={metric} />
-          {rt?.strategy_beats_share != null && (
-            <p className="cl-note">
-              Over the whole window the strategy's net return beats {sharePct(rt.strategy_beats_share)} of random
-              timing with the same exposure and turnover. The verdict's timing test (gate E1) uses the in-sample period
-              only.
-            </p>
+          {flagsBlock && (
+            <div className="cl-block">
+              <h3 className="cl-h3">What the original backtest assumed</h3>
+              <p className="cl-note">Read from the Pine source. Never the verdict: the trial tests a causal translation with next-open fills and costs.</p>
+              {flagsBlock}
+            </div>
           )}
-          {res?.fill_timing_note && <p className="cl-note">{res.fill_timing_note}</p>}
+          {honest}
+          {exitBlock && (
+            <div className="cl-disc">
+              <Disclosure label="stops on closes vs inside the bar" hint={exitHint}>
+                {exitBlock}
+              </Disclosure>
+            </div>
+          )}
+          {form && (
+            <div className="cl-disc">
+              <Disclosure label="compare a different claim" hint={filed ? `now: ${claimedValue(filed.metric, filed.value)} ${metricLabel(filed.metric)}` : undefined}>
+                {form}
+              </Disclosure>
+            </div>
+          )}
         </>
-      )}
-
-      {res?.exit_semantics && hasStrategy && (
-        <div className="cl-block">
-          <h3 className="cl-h3">Stops on closes vs stops inside the bar</h3>
-          {res.exit_semantics.applicable ? (
-            <>
-              <p className="cl-lead">
-                Checked on closes (this trial): {pp(res.exit_semantics.total_return_close_pct)}, Sharpe{" "}
-                {num(res.exit_semantics.sharpe_close)}. As live resting orders: {pp(res.exit_semantics.total_return_intrabar_pct)},
-                Sharpe {num(res.exit_semantics.sharpe_intrabar)}; {fmtInt(res.exit_semantics.intrabar_exits)} of{" "}
-                {fmtInt(res.exit_semantics.trades_intrabar)} exits trigger inside a bar.
-              </p>
-              {res.exit_semantics.first_difference && (
-                <p className="cl-note">
-                  First difference: the trade entered {day(res.exit_semantics.first_difference.entry_time)} exits at{" "}
-                  {stamp(res.exit_semantics.first_difference.intrabar_exit_time)} inside the bar instead of{" "}
-                  {stamp(res.exit_semantics.first_difference.close_exit_time)}. Rules:{" "}
-                  {res.exit_semantics.rules}.
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="cl-note">Not re-simulated: {res.exit_semantics.reason}.</p>
+      ) : (
+        <div className="cl-disc">
+          {form && (
+            <Disclosure label="add the claim from a post" hint="compare it with these numbers">
+              {form}
+            </Disclosure>
+          )}
+          {flagsBlock && (
+            <Disclosure label="what the original backtest assumed" hint={`${flags.length} from the pine source`}>
+              {flagsBlock}
+            </Disclosure>
+          )}
+          {hn && (
+            <Disclosure label="how many hidden tries can it absorb" hint={hn.reliable && typeof hn.breakeven_n === "number" ? `up to ${bigN(hn.breakeven_n)}` : undefined}>
+              {honest}
+            </Disclosure>
+          )}
+          {exitBlock && (
+            <Disclosure label="stops on closes vs inside the bar" hint={exitHint}>
+              {exitBlock}
+            </Disclosure>
           )}
         </div>
       )}
 
-      {hn && (
-        <HonestNBlock
-          hn={hn}
-          busy={busy}
-          tries={form.tries}
-          onTries={(n) => {
-            setForm((f) => ({ ...f, tries: n === null ? "" : String(n) }));
-            setApplied((a) => ({ ...a, declared_tries: n }));
-          }}
-        />
-      )}
-
-      {flags.length > 0 && (
-        <div className="cl-block" id="claim-flags">
-          <h3 className="cl-h3">What the original backtest assumed</h3>
-          <p className="cl-note">
-            Read from the Pine source. These never decide the verdict: the trial tests a causal translation with
-            next-open fills and costs.
-          </p>
-          <SourceFlagList flags={flags} />
-        </div>
-      )}
-
-      {hasStrategy && !demo && (
-        <form
-          className="cl-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (spec) setApplied(spec);
-          }}
-        >
-          <h3 className="cl-h3">Test a post's claim against this trial</h3>
-          <div className="cl-fields">
-            <label>
-              <span className="micro">claimed</span>
-              <select value={form.metric} onChange={(e) => setForm((f) => ({ ...f, metric: e.target.value as FormState["metric"] }))}>
-                <option value="">metric…</option>
-                {CLAIM_METRICS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="micro">value{form.metric && CLAIM_METRICS.find((m) => m.id === form.metric)?.unit ? " (%)" : ""}</span>
-              <input
-                type="number"
-                step="any"
-                inputMode="decimal"
-                value={form.value}
-                placeholder="e.g. 44.54"
-                onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
-              />
-            </label>
-            <label className="cl-wide">
-              <span className="micro">where it was claimed (market, timeframe, period)</span>
-              <input
-                type="text"
-                maxLength={280}
-                value={form.note}
-                placeholder="e.g. NIFTY 15m, 392 trades"
-                onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-              />
-            </label>
-            <button type="submit" className="cl-go" disabled={!spec || busy}>
-              {busy ? "checking…" : "compare"}
-            </button>
-          </div>
-          {!spec && <p className="micro cl-warn">a claimed value needs a metric, and a metric needs a value</p>}
-        </form>
-      )}
+      <p className="cl-cta">
+        <Link to="/?claim=1" className="text-btn">
+          saw a backtest in a post? put its claim on trial →
+        </Link>
+      </p>
     </section>
   );
 }
 
-// ============================================================================ launch-rail input
+// ============================================================================ launch rail
 /** A claim worth sending: null when empty; "invalid" when half filled. */
 export function claimToSend(c: ClaimSpec | null): ClaimSpec | null | "invalid" {
   if (!c) return null;
@@ -624,27 +734,58 @@ export function claimToSend(c: ClaimSpec | null): ClaimSpec | null | "invalid" {
   return out.metric || out.note || out.declared_tries ? out : null;
 }
 
-export function ClaimInput({ value, onChange }: { value: ClaimSpec | null; onChange: (c: ClaimSpec | null) => void }) {
-  const [open, setOpen] = useState(!!value);
+/** The claimed number as a hook on a feed example: "+44.54%", "PF 1.13", "68% win rate". */
+export function exampleHook(ex: ExampleStrategy): string | null {
+  const c = ex.claim;
+  if (!c?.metric || c.value === null || c.value === undefined) return null;
+  switch (c.metric) {
+    case "profit_factor":
+      return `PF ${c.value}`;
+    case "sharpe":
+      return `Sharpe ${c.value}`;
+    case "win_rate_pct":
+      return `${claimedValue(c.metric, c.value)} win rate`;
+    case "monthly_return_pct":
+      return `${claimedValue(c.metric, c.value)} a month`;
+    default:
+      return claimedValue(c.metric, c.value);
+  }
+}
+
+export function ClaimInput({
+  value,
+  onChange,
+  openSignal = 0,
+}: {
+  value: ClaimSpec | null;
+  onChange: (c: ClaimSpec | null) => void;
+  /** bump to open the fields and focus them (deep link, "add the claim" prompts) */
+  openSignal?: number;
+}) {
+  const [open, setOpen] = useState(!!value || openSignal > 0);
+  const firstRef = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (value) setOpen(true);
   }, [value]);
+  useEffect(() => {
+    if (openSignal > 0) {
+      setOpen(true);
+      window.requestAnimationFrame(() => firstRef.current?.focus({ preventScroll: false }));
+    }
+  }, [openSignal]);
   const c = value ?? {};
   const set = (patch: Partial<ClaimSpec>) => onChange({ ...c, ...patch });
   const state = claimToSend(value);
   return (
-    <div className="ci">
-      <button type="button" className="text-btn ci-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="ci" id="claim-input">
+      <button type="button" className="text-btn ci-toggle" aria-expanded={open} aria-controls="claim-fields" onClick={() => setOpen((o) => !o)}>
         {open ? "− " : "+ "}testing a claim from a post?
       </button>
       {open && (
-        <div className="ci-fields">
+        <div className="ci-fields" id="claim-fields">
           <label>
             <span className="micro">it claimed</span>
-            <select
-              value={c.metric ?? ""}
-              onChange={(e) => set({ metric: (e.target.value || null) as ClaimMetric | null })}
-            >
+            <select ref={firstRef} value={c.metric ?? ""} onChange={(e) => set({ metric: (e.target.value || null) as ClaimMetric | null })}>
               <option value="">metric…</option>
               {CLAIM_METRICS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -666,13 +807,7 @@ export function ClaimInput({ value, onChange }: { value: ClaimSpec | null; onCha
           </label>
           <label className="ci-wide">
             <span className="micro">where (market, timeframe, period)</span>
-            <input
-              type="text"
-              maxLength={280}
-              value={c.note ?? ""}
-              placeholder="NIFTY 15m, 392 trades"
-              onChange={(e) => set({ note: e.target.value })}
-            />
+            <input type="text" maxLength={280} value={c.note ?? ""} placeholder="NIFTY 15m, 392 trades" onChange={(e) => set({ note: e.target.value })} />
           </label>
           <label>
             <span className="micro">variants tried</span>
@@ -691,13 +826,19 @@ export function ClaimInput({ value, onChange }: { value: ClaimSpec | null; onCha
               clear
             </button>
           )}
-          <p className="micro ci-help">
+          <p className={`micro ci-help ${state === "invalid" ? "warn-txt" : ""}`}>
             {state === "invalid"
               ? "a claimed value needs a metric, and a metric needs a value"
-              : "compared on the report, next to the same rules with real fills and costs · never changes the verdict"}
+              : "the report puts it next to the same rules with real fills and costs · never changes the verdict"}
           </p>
         </div>
       )}
     </div>
   );
+}
+
+/** "on trial: the claim +44.54% total return (NIFTY 15m)", for the live stage. */
+export function claimLine(c: ClaimSpec | null | undefined): string | null {
+  if (!c?.metric || c.value === null || c.value === undefined) return null;
+  return `on trial · the claim ${claimedValue(c.metric, c.value)} ${metricLabel(c.metric)}${c.note ? ` (${c.note})` : ""}`;
 }

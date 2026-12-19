@@ -6,7 +6,7 @@ import { LaunchRail } from "../components/LaunchRail";
 import { Reveal } from "../components/motion/Motion";
 import { DEMO_KINDS, type DemoKind } from "../demo";
 import { Link, navigate, useRoute } from "../router";
-import type { ExampleStrategy } from "../types";
+import type { ClaimSpec, ExampleStrategy } from "../types";
 import { ACTIVE_KEY, useTrialRunner } from "../useTrialRunner";
 
 const DEMO_SET = new Set(DEMO_KINDS.map((d) => d.kind));
@@ -23,6 +23,10 @@ export function TrialPage() {
   const [examples, setExamples] = useState<ExampleStrategy[]>(knownExamples);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastSource, setLastSource] = useState("");
+  const [lastClaim, setLastClaim] = useState<ClaimSpec | null>(null);
+  // deep links: /?example=<id> loads a strategy (and its claim); /?claim=1 opens the claim fields
+  const [preselect] = useState<string | null>(() => query.get("example"));
+  const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
   const booted = useRef(false);
 
   useEffect(() => {
@@ -66,6 +70,7 @@ export function TrialPage() {
     <Chamber
       runner={runner}
       source={lastSource}
+      claim={lastClaim}
       onNew={backToIdle}
       onExitDemo={backToIdle}
       onReplay={(id) => {
@@ -105,8 +110,11 @@ export function TrialPage() {
                 examples={examples}
                 busy={run.status === "submitting"}
                 error={run.status === "idle" ? run.error : null}
+                preselect={preselect}
+                openClaimSignal={claimSignal}
                 onSubmit={(spec) => {
                   setLastSource(spec.source);
+                  setLastClaim(spec.claim ?? null);
                   scrollTop();
                   navigate("/", { replace: true, keepScroll: true });
                   void startLive(spec);
@@ -114,6 +122,12 @@ export function TrialPage() {
               />
             </Reveal>
             <p className="lib-cta micro">
+              saw a backtest in a post?{" "}
+              <button type="button" className="text-btn" onClick={() => setClaimSignal((n) => n + 1)}>
+                paste its rules and put the claim on trial →
+              </button>
+            </p>
+            <p className="lib-cta micro lib-cta-2">
               no strategy at hand?{" "}
               <Link to="/library" className="text-btn">
                 start from a pre-registered classic strategy →

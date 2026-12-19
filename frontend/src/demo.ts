@@ -11,7 +11,9 @@ import type {
   EdgeReport,
   Finding,
   Gate,
+  Killer,
   PlaceboReport,
+  ReportDerived,
   RunLogEntry,
   StatsReport,
   TrialReport,
@@ -1103,7 +1105,7 @@ function fullRunEvents(
   return events;
 }
 
-export function buildDemo(kind: DemoKind): DemoScript {
+function buildDemoRaw(kind: DemoKind): DemoScript {
   switch (kind) {
     case "approved":
       return buildApproved();
@@ -1114,6 +1116,79 @@ export function buildDemo(kind: DemoKind): DemoScript {
     case "untrialable":
       return buildUntrialable();
   }
+}
+
+// ------------------------------------------------------------------ claim on trial (preview)
+/** The reel-style claim the no-better preview was "filed" with (as on the trial page's examples). */
+const DEMO_CLAIM = { metric: "total_return_pct" as const, value: 44.54, note: "a reel: NIFTY 15m backtest, 392 trades", declared_tries: null };
+
+const pct0 = (x: number | null | undefined) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
+const sgn = (x: number | null | undefined) => (x === null || x === undefined ? "n/a" : `${x >= 0 ? "+" : ""}${x.toFixed(2)}`);
+
+/**
+ * What the server's read-time `derived` holds, built from this preview's own numbers (wording as in
+ * backend/claim.py). No fingerprint and no break-even count: those need the real evidence.
+ */
+function demoDerived(report: TrialReport): ReportDerived {
+  const code = report.verdict?.code;
+  const gates = Object.fromEntries((report.verdict?.gates ?? []).map((g) => [g.id, g]));
+  const st = report.stats;
+  const edge = report.edge;
+  const killers: Killer[] = [];
+  const k = (id: Killer["id"], name: string, status: Killer["status"], detail: string, anchor: string | null = null) =>
+    killers.push({ id, name, status, detail, anchor });
+  if (code === "FAILED_SAFETY") k("lookahead", "Look-ahead", "flagged", "Caught: its signals changed when future bars were hidden or shuffled.", "safety");
+  else if (report.safety?.dynamic?.checkpoints?.length)
+    k("lookahead", "Look-ahead", "checked", `Time-travel test passed: signals before each of ${report.safety.dynamic.checkpoints.length} checkpoints were identical with the future hidden or shuffled.`, "safety");
+  else k("lookahead", "Look-ahead", "not covered", "The trial stopped before a causal strategy existed.");
+  k("survivorship", "Survivorship", "not covered", "BTC, ETH and SOL are coins that survived and grew. A rule that worked on them may have failed on coins that died, and PLACEBO has no dead-coin data; replicating on the other two survivors does not fix this.");
+  if (!st || !edge) {
+    for (const [id, name] of [["overfitting", "Overfitting"], ["snooping", "Data snooping"], ["costs", "Ignoring costs"], ["regime", "Regime change"]] as const)
+      k(id, name, "not covered", "Not measured: the trial stopped before statistics were computed.");
+    return { version: 1, killers, transplant: { transplanted: false, mentioned: [], trialled_on: `${report.input?.asset} ${report.input?.timeframe}` } };
+  }
+  const fam = edge.family;
+  const e5 = gates.E5;
+  k("overfitting", "Overfitting", (st.pbo ?? 0) >= 0.5 || (e5 && !e5.pass) ? "flagged" : "checked",
+    `Probability of backtest overfitting ${(st.pbo ?? 0).toFixed(2)}; ${pct0(fam?.rate)} of ${fam?.n ?? 0} AI look-alikes share the edge; it ranks ${st.placebo_rank} of ${st.of} against its look-alikes.`, "histogram");
+  k("snooping", "Data snooping", st.dsr >= 0.95 ? "checked" : "flagged", `Deflated Sharpe ${(Math.floor(st.dsr * 1000) / 1000).toFixed(3)} after N = ${st.n_trials ?? st.of - 1} variants (needs 0.95).`, "gates");
+  const c = edge.costs;
+  const eaten = c?.breakeven_status === "found" && (c.breakeven_bps_per_side ?? 0) < (c.assumed_bps_per_side ?? 0);
+  k("costs", "Ignoring costs", eaten ? "flagged" : "checked",
+    `Charged ${c?.assumed_bps_per_side} bps per side on about ${Math.round(c?.trades_per_year ?? 0)} trades a year: gross Sharpe ${sgn(c?.gross_is_sharpe)} becomes ${sgn(c?.net_is_sharpe)} after costs. Break-even cost per side: ${c?.breakeven_status === "above 100 bps" ? "above 100 bps" : `${(c?.breakeven_bps_per_side ?? 0).toFixed(1)} bps`}.`, "edge");
+  const e3 = gates.E3;
+  const worst = [...(edge.regimes?.trend ?? [])].sort((a, b) => (a.strategy_ann_return ?? 0) - (b.strategy_ann_return ?? 0))[0];
+  const share = edge.years?.best_year_share_of_gains;
+  const oneYear = share != null && share >= 0.6 && (edge.years?.years ?? 0) >= 3;
+  const parts = [
+    e3?.value == null ? "the holdout is too thin to test" : `on the unseen holdout it beats ${pct0(e3.value)} of random timing (needs 50%)`,
+    worst ? `its weakest trend regime (${worst.regime}) returns ${pct0(worst.strategy_ann_return)} a year` : null,
+    share != null ? `its best year, ${edge.years?.best_year}, made ${pct0(share)} of all gains` : null,
+  ].filter(Boolean) as string[];
+  const t = parts.join("; ");
+  k("regime", "Regime change", e3?.value == null ? "partial" : !e3.pass || oneYear ? "flagged" : "checked",
+    `${t.charAt(0).toUpperCase()}${t.slice(1)}. A paper forward trial keeps testing it on bars that did not exist yet.`, "edge");
+  const filed = report.input?.claim;
+  const mentions = filed?.note && /nifty/i.test(filed.note)
+    ? [{ kind: "market" as const, label: "NIFTY", token: "NIFTY", where: "claim" as const, line: null },
+       { kind: "timeframe" as const, label: "15m", token: "15m", where: "claim" as const, line: null }]
+    : [];
+  return {
+    version: 1,
+    killers,
+    transplant: { transplanted: mentions.length > 0, mentioned: mentions, trialled_on: `${report.input?.asset} ${report.input?.timeframe}` },
+    honest_n: st.dsr < 0.95
+      ? { n_in_dsr: st.n_trials ?? st.of - 1, lineage_tries: 0, n_lookalikes: report.placebo?.n_distinct ?? null, dsr: st.dsr, threshold: 0.95,
+          consistent: true, breakeven_n: null, extra_tries_absorbed: null, passes_now: false, reliable: true, note: null, curve: [] }
+      : null,
+  };
+}
+
+export function buildDemo(kind: DemoKind): DemoScript {
+  const script = buildDemoRaw(kind);
+  if (kind === "no_better" && script.report.input) script.report.input.claim = { ...DEMO_CLAIM };
+  script.report.derived = demoDerived(script.report);
+  return script;
 }
 
 export const DEMO_KINDS: { kind: DemoKind; label: string; code: VerdictCode }[] = [

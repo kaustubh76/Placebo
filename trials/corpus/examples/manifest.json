@@ -41,7 +41,7 @@
   },
   {
     "id": "reel-ema-9-21",
-    "title": "Reel: 9/21 EMA cross, +44.5%",
+    "title": "9/21 EMA crossover",
     "format": "pine",
     "asset": "BTCUSDT",
     "timeframe": "1h",
@@ -56,7 +56,7 @@
   },
   {
     "id": "reel-macd-200ema",
-    "title": "Reel: MACD + 200 EMA, best of 4",
+    "title": "MACD + 200 EMA, best of 4",
     "format": "english",
     "asset": "BTCUSDT",
     "timeframe": "4h",
@@ -72,7 +72,7 @@
   },
   {
     "id": "reel-rsi2-vwap",
-    "title": "Reel: RSI(2) + VWAP, PF 3.02",
+    "title": "RSI(2) + VWAP mean reversion",
     "format": "english",
     "asset": "BTCUSDT",
     "timeframe": "1d",
