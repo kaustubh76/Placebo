@@ -1,0 +1,17 @@
+//@version=5
+// The "9/21 EMA crossover" as AI assistants typically write it for TradingView,
+// the way strategy reels show it: orders processed on the bar's close, no costs set.
+strategy("9/21 EMA Crossover", overlay=true, process_orders_on_close=true,
+     default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+
+fastEMA = ta.ema(close, 9)
+slowEMA = ta.ema(close, 21)
+
+if ta.crossover(fastEMA, slowEMA)
+    strategy.entry("Long", strategy.long)
+
+if ta.crossunder(fastEMA, slowEMA)
+    strategy.close("Long")
+
+plot(fastEMA, color=color.green)
+plot(slowEMA, color=color.red)
