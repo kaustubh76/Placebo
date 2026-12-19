@@ -203,7 +203,7 @@ function Card({ e, nearMisses }: { e: LibraryEntry; nearMisses: string[] }) {
           <span className="micro">
             {e.timeframe} candles · {e.manifest.family ?? "classic"}
           </span>
-          <h3>{e.name}</h3>
+          <h2>{e.name}</h2>
         </div>
         <span className={`lib-count ${passed ? "good" : ""}`}>
           {passed} of {e.markets.length} passed{treated ? ` · ${treated} after treatment` : ""}
@@ -222,7 +222,9 @@ function Card({ e, nearMisses }: { e: LibraryEntry; nearMisses: string[] }) {
               <th>verdict · diagnosis</th>
               <th>gates</th>
               <th>paper forward trial (since 30 Nov)</th>
-              <th />
+              <th>
+                <span className="sr-only">open</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -296,7 +298,14 @@ export function LibraryPage() {
         <div>
           <span className="micro">
             pre-registered under protocol v{reg?.protocol ?? 2} · now judged under v2.1
-            {reg?.registered_at ? ` · written down ${fmtDate(reg.registered_at)}, before any test ran` : ""}
+            {reg?.registered_at ? (
+              ` · written down ${fmtDate(reg.registered_at)}, before any test ran`
+            ) : (
+              // holds the line's final width while loading, so the title below does not jump
+              <span className="lib-kicker-hold" aria-hidden="true">
+                {" · written down Dec 17, 11:22 AM, before any test ran"}
+              </span>
+            )}
           </span>
           <h1 className="page-title">Strategy library</h1>
         </div>

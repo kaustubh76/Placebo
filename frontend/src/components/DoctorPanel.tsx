@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ApiError, getJob, listTrialJobs, startDoctor, trialFromStrategy } from "../api";
 import { copyText, fmtInt, fmtNum, fmtPct } from "../format";
-import { toast } from "../hooks";
+import { scrollReachable, toast } from "../hooks";
 import { EASE_OUT } from "../motion";
 import { navigate } from "../router";
 import type { DoctorResult, DoctorTreatment, TrialReport } from "../types";
@@ -290,15 +290,17 @@ export function DoctorPanel({ trialId, report, autoStart = 0 }: { trialId: strin
         >
           <div className="dr-out">
             <span className="micro">doctor's verdict</span>
-            <h4>{oc.title}</h4>
+            <h3>{oc.title}</h3>
             <p>{oc.line}</p>
             <p className="dr-sum">{result.summary}</p>
           </div>
-          <div className="tbl-wrap">
+          <div className="tbl-wrap" ref={scrollReachable} role="region" aria-label="Doctor results: the original against each treatment">
             <table className="tbl compact">
               <thead>
                 <tr>
-                  <th />
+                  <th>
+                    <span className="sr-only">variant</span>
+                  </th>
                   <th className="num">train sharpe</th>
                   <th className="num">validation sharpe</th>
                   <th className="num">validation vs random</th>

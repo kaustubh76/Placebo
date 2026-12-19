@@ -1535,6 +1535,7 @@ kbd {
   padding: 40px 0;
 }
 
+.fatal h1,
 .fatal h2 {
   font-size: clamp(22px, 3vw, 34px);
   font-weight: 650;
@@ -2166,7 +2167,8 @@ kbd {
   top: 0;
   left: 8px;
   white-space: nowrap;
-  background: var(--red);
+  /* a shade deeper than --red, so the white label clears 4.5:1 (5.0) */
+  background: #cf3439;
   color: #fff;
   font-family: var(--mono);
   font-size: 9px;
@@ -5141,15 +5143,15 @@ button.lrow:hover {
 .fd-sev.warning { color: #f0b64a; }
 .fd-sev.info { color: var(--muted); }
 .fd-sev.positive { color: #4ad295; }
-.fd-body h4 {
+.fd-body h3 {
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
   color: var(--text);
 }
-.fd.info .fd-body h4,
-.fd.positive .fd-body h4 {
+.fd.info .fd-body h3,
+.fd.positive .fd-body h3 {
   color: var(--text-2);
 }
 .fd-body p {
@@ -5314,7 +5316,7 @@ button.lrow:hover {
 .ep-card.wide {
   grid-column: 1 / -1;
 }
-.ep-card h5 {
+.ep-card h3 {
   margin: 0 0 12px;
   font-size: 12.5px;
   font-weight: 650;
@@ -5510,7 +5512,8 @@ button.lrow:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--blue);
+  /* the accent blue, 10% deeper, so the white label clears 4.5:1 (4.7) */
+  background: #2d6dea;
   border: 0;
   color: #fff;
   border-radius: 10px;
@@ -5568,10 +5571,10 @@ button.lrow:hover {
 .dr-result.good { border-color: rgba(74, 210, 149, 0.45); }
 .dr-result.warn { border-color: rgba(240, 182, 74, 0.45); }
 .dr-result.bad { border-color: rgba(255, 138, 142, 0.35); }
-.dr-out h4 { margin: 4px 0 4px; font-size: 18px; letter-spacing: -0.01em; }
-.dr-result.good .dr-out h4 { color: #4ad295; }
-.dr-result.warn .dr-out h4 { color: #f0b64a; }
-.dr-result.bad .dr-out h4 { color: #ff8a8e; }
+.dr-out h3 { margin: 4px 0 4px; font-size: 18px; letter-spacing: -0.01em; }
+.dr-result.good .dr-out h3 { color: #4ad295; }
+.dr-result.warn .dr-out h3 { color: #f0b64a; }
+.dr-result.bad .dr-out h3 { color: #ff8a8e; }
 .dr-out p { margin: 0 0 6px; color: var(--text-2); max-width: 90ch; }
 .dr-sum { font-size: 13px; color: var(--muted) !important; }
 .dr-win td { color: var(--text); font-weight: 600; }
@@ -5682,7 +5685,7 @@ button.lrow:hover {
 }
 .ds-sc.holds { border-color: rgba(91, 141, 239, 0.4); }
 .ds-sc.luck { border-color: rgba(240, 182, 74, 0.35); }
-.ds-sc h5 { margin: 0; font-size: 12px; color: var(--text-2); font-weight: 600; }
+.ds-sc h3 { margin: 0; font-size: 12px; color: var(--text-2); font-weight: 600; }
 .ds-sc-main b { font-size: 26px; letter-spacing: -0.02em; display: block; }
 .ds-sc-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; text-transform: none; letter-spacing: 0.02em; }
 .ds-sc-rows b { color: var(--text-2); font-weight: 600; }
@@ -6111,7 +6114,7 @@ button.lrow:hover {
 .lib-card { border: 1px solid var(--line-soft); border-radius: 14px; padding: 18px 20px 14px; background: var(--ink-2); }
 .lib-card.passed { border-color: rgba(74, 210, 149, 0.45); }
 .lib-card-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-.lib-card-head h3 { font-size: 20px; letter-spacing: -0.015em; margin: 4px 0 0; }
+.lib-card-head h2 { font-size: 20px; letter-spacing: -0.015em; margin: 4px 0 0; }
 .lib-count { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .lib-count.good { color: #4ad295; }
 .lib-rules { color: var(--text-2); margin: 10px 0 4px; line-height: 1.55; }
@@ -6731,4 +6734,269 @@ button.lrow:hover {
   opacity: 0.38;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* ================================================================ chamber v11: keyboard, history, print */
+
+/* visually hidden, still read by screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* a hidden label inside a scrolling table stays inside its cell: positioned against the page it would
+   escape the table's scroll box and widen the page on phones */
+.tbl th:has(> .sr-only),
+.tbl td:has(> .sr-only) {
+  position: relative;
+}
+
+/* the first Tab stop: out of sight until a keyboard user reaches it */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  z-index: 200;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transform: translateY(-180%);
+  transition: transform 0.18s ease-out;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--blue-2);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+}
+/* focus is placed on the content after a route change; the content itself draws no ring */
+.main:focus {
+  outline: none;
+}
+
+/* dossier section titles are real headings now (h2), with the same micro type as before */
+.sec-head h2.micro {
+  font-weight: inherit;
+}
+
+/* the toast region stays mounted while empty; it has no size and takes no clicks */
+.toaster.idle {
+  pointer-events: none;
+}
+
+/* library: the faint look-alike note on the green "approved" row clears 4.5:1 */
+.lib-approved .lib-look:not(.warn) {
+  color: var(--muted);
+}
+
+/* ------------------------------------------------ print / save as PDF: the whole dossier, as on screen */
+.print-head {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 0;
+  }
+  html,
+  body {
+    background: var(--ink) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .app {
+    padding: 0 0 6mm;
+  }
+  /* chrome that only makes sense on screen */
+  .spot,
+  .grain,
+  .strip,
+  .skip-link,
+  .toaster,
+  .gate-line,
+  .hero-share,
+  .result-foot,
+  .dr-run,
+  .fd-treat,
+  .ds-form,
+  #blind {
+    display: none !important;
+  }
+  .print-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 18px;
+    padding: 9mm 0 5mm;
+    margin-bottom: 6mm;
+    border-bottom: 1px solid var(--line);
+  }
+  .print-head .micro:first-child {
+    color: var(--text-2);
+  }
+  /* scroll-driven reveals never run on paper: show every section at rest */
+  .result-sec,
+  .eqc-plot svg {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  /* keep panels whole and titles with their content */
+  .sec-head {
+    break-after: avoid;
+  }
+  .hero,
+  .vitals,
+  .fd,
+  .eqc,
+  .ep-card,
+  .race,
+  .dr-result,
+  .tbl-wrap tr,
+  .ev-list > * {
+    break-inside: avoid;
+  }
+  /* nested flex columns do not count page-break gaps in their height, so the footer would print over
+     the content: on paper the page skeleton is plain blocks (none of it relies on gap) */
+  .app,
+  .main,
+  .route,
+  .chamber,
+  .result {
+    display: block !important;
+    min-height: 0 !important;
+  }
+  /* the gate rail is a navigator; the vital signs below carry the same results on paper */
+  .rail-slot {
+    display: none !important;
+  }
+  /* "if I invest $x" prints only once an amount was computed */
+  #dosage:not(:has(.ds-sc)) {
+    display: none !important;
+  }
+  /* tables cannot scroll on paper: let header words wrap and tighten the type so every column fits */
+  .tbl-wrap {
+    overflow: visible !important;
+  }
+  .tbl th {
+    white-space: normal !important;
+    letter-spacing: 0.06em;
+  }
+  .tbl.compact th,
+  .tbl.compact td {
+    font-size: 9.5px;
+    padding-right: 8px;
+  }
+  /* the disclaimer closes the document without needing a page of its own */
+  .app {
+    padding-bottom: 0;
+  }
+  .foot {
+    padding-top: 2mm;
+    padding-bottom: 4mm;
+    break-before: avoid;
+  }
+  /* the speed race shows where it ends */
+  .race-x-live {
+    display: none !important;
+  }
+  .race-x-print {
+    display: inline !important;
+  }
+  /* gradient-clipped text leaves a hairline box in PDFs: print the number in the gradient's first tone */
+  .race-x {
+    background: none !important;
+    -webkit-text-fill-color: #b8d0ff !important;
+    color: #b8d0ff !important;
+  }
+  .race-fill {
+    width: var(--race-end) !important;
+  }
+}
+.race-x-print {
+  display: none;
+}
+
+/* the hero sentence types itself over an invisible copy of the finished text, so the hero has its final
+   height from the first frame and nothing below it moves while it types */
+.hero-expl {
+  display: grid;
+}
+.hero-expl > .hero-expl-ghost,
+.hero-expl > .hero-expl-typed {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.hero-expl-ghost {
+  visibility: hidden;
+}
+/* an error quoted in the verdict (a docker socket URL, a file path) can be one 600px "word": the column
+   may shrink, and only such over-long tokens break, so ordinary prose wraps exactly as before */
+.hero-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* loading states keep the footer below the fold, so it is not shoved out of view when content lands */
+.chamber.mode-opening {
+  margin-bottom: 50vh;
+}
+.ltable[aria-hidden="true"] {
+  margin-bottom: 100vh;
+}
+.ledger.lib:not(:has(.lib-totals)):not(:has(.dr-err)),
+.ledger.fwp:not(:has(.tbl-wrap)):not(:has(.fwp-empty)):not(:has(.dr-err)) {
+  padding-bottom: 100vh;
+}
+.lib-kicker-hold {
+  visibility: hidden;
+}
+
+/* Doctor result: on narrow phones the two actions take a line each instead of running off the edge */
+.dr-win-foot .dr-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+  row-gap: 10px;
+}
+.dr-win-foot code {
+  overflow-wrap: anywhere;
+}
+
+/* the smallest phones (320–350px): the five nav links fit by tightening spacing, not by dropping any */
+@media (max-width: 350px) {
+  .strip {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 6px;
+  }
+  .strip-nav {
+    gap: 5px;
+  }
+  .strip-link {
+    letter-spacing: 0.05em;
+  }
+  /* the histogram's "95% of random timing" tag wraps to two short lines so it fits on either side */
+  .hx-p95 span {
+    white-space: normal;
+    max-width: 96px;
+    line-height: 1.35;
+  }
 }

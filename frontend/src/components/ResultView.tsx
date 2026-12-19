@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "../router";
 import type { TrialReport } from "../types";
 import { DoctorPanel } from "./DoctorPanel";
@@ -46,8 +47,24 @@ export function ResultView({
   const canLive = !isDemo && hasStrategy;
   const nulls = v2 ? report.random_null?.sharpes ?? null : null;
   const ledger = report.ledger;
+  // the print header's timestamp is taken at the moment of printing, not when the page opened
+  const [printedAt, setPrintedAt] = useState(() => new Date());
+  useEffect(() => {
+    const stamp = () => flushSync(() => setPrintedAt(new Date()));
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
   return (
     <div className={`result ${handoff ? "handoff" : ""}`}>
+      <div className="print-head" aria-hidden="true">
+        <span className="micro">placebo · trial dossier · {trialId}</span>
+        <span className="micro">
+          {isDemo ? "preview state · no model calls" : `${window.location.origin}/trial/${trialId}`}
+        </span>
+        <span className="micro">
+          printed {printedAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+        </span>
+      </div>
       <Guard label="verdict">
         <VerdictHero
           report={report}
@@ -92,7 +109,7 @@ export function ResultView({
       {v2 && (report.findings?.length ?? 0) > 0 && (
         <section className="result-sec" id="findings">
           <div className="sec-head">
-            <span className="micro">what the evidence says</span>
+            <h2 className="micro">what the evidence says</h2>
             <span className="micro">{report.findings!.length} findings · rules over measured numbers, no model prose</span>
           </div>
           <Guard label="findings">
@@ -104,7 +121,7 @@ export function ResultView({
       {hasHist && report.placebo && (
         <section className="result-sec">
           <div className="sec-head">
-            <span className="micro">{v2 ? "two control arms" : "placebo group"}</span>
+            <h2 className="micro">{v2 ? "two control arms" : "placebo group"}</h2>
             <span className="micro">
               {v2 && nulls
                 ? `${report.placebo.n_distinct} AI look-alikes (active) · ${nulls.length} random-timing strategies (inert)`
@@ -126,7 +143,7 @@ export function ResultView({
       {report.curves?.equity && (
         <section className="result-sec">
           <div className="sec-head">
-            <span className="micro">equity</span>
+            <h2 className="micro">equity</h2>
             <span className="micro">full history · the unseen holdout is shaded</span>
           </div>
           <Guard label="equity">
@@ -138,7 +155,7 @@ export function ResultView({
       {report.curves?.blind && !isDemo && (
         <section className="result-sec" id="blind">
           <div className="sec-head">
-            <span className="micro">double-blind test</span>
+            <h2 className="micro">double-blind test</h2>
             <span className="micro">can you spot your strategy among its placebos?</span>
           </div>
           <Guard label="double-blind test">
@@ -150,7 +167,7 @@ export function ResultView({
       {report.edge && (
         <section className="result-sec" id="edge">
           <div className="sec-head">
-            <span className="micro">edge profile</span>
+            <h2 className="micro">edge profile</h2>
             <span className="micro">what the returns are made of</span>
           </div>
           <Guard label="edge profile">
@@ -162,7 +179,7 @@ export function ResultView({
       {canDoctor && (
         <section className="result-sec" id="doctor">
           <div className="sec-head">
-            <span className="micro">strategy doctor · nexus ultra-fast</span>
+            <h2 className="micro">strategy doctor · nexus ultra-fast</h2>
             <span className="micro">targeted treatments, tested honestly</span>
           </div>
           <Guard label="strategy doctor">
@@ -174,7 +191,7 @@ export function ResultView({
       {canLive && (
         <section className="result-sec" id="forward">
           <div className="sec-head">
-            <span className="micro">phase iv · paper forward trial</span>
+            <h2 className="micro">phase iv · paper forward trial</h2>
             <span className="micro">the same rules on bars that did not exist yet</span>
           </div>
           <Guard label="paper forward trial">
@@ -186,7 +203,7 @@ export function ResultView({
       {canLive && (
         <section className="result-sec" id="dosage">
           <div className="sec-head">
-            <span className="micro">if I invest $x</span>
+            <h2 className="micro">if I invest $x</h2>
             <span className="micro">range of outcomes · sizing · not a recommendation</span>
           </div>
           <Guard label="if I invest $x">
@@ -198,7 +215,7 @@ export function ResultView({
       {report.speed && (report.speed.nexus?.calls ?? 0) > 0 && (
         <section className="result-sec">
           <div className="sec-head">
-            <span className="micro">model speed · nexus ultra-fast vs claude</span>
+            <h2 className="micro">model speed · nexus ultra-fast vs claude</h2>
             <span className="micro">who produced the output, and how fast</span>
           </div>
           <Guard label="model speed">
@@ -212,7 +229,7 @@ export function ResultView({
 
       <section className="result-sec">
         <div className="sec-head">
-          <span className="micro">evidence</span>
+          <h2 className="micro">evidence</h2>
           <span className="micro">every number, on the record</span>
         </div>
         <Guard label="evidence">

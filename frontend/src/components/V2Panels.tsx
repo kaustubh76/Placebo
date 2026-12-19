@@ -51,7 +51,7 @@ export function FindingsPanel({
         >
           <span className={`fd-sev ${f.severity}`}>{SEV_LABEL[f.severity] ?? f.severity}</span>
           <div className="fd-body">
-            <h4>{f.title}</h4>
+            <h3>{f.title}</h3>
             <p>{f.detail}</p>
             {f.rx?.length > 0 && f.severity !== "positive" && (
               <div className="fd-rx">
@@ -175,7 +175,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
     <div className="ep">
       {c && (
         <div className={card("costs")}>
-          <h5>Costs</h5>
+          <h3>Costs</h3>
           <div className="ep-row">
             <Cell label="gross sharpe" value={fmtNum(c.gross_is_sharpe, 2)} tone={(c.gross_is_sharpe ?? 0) > 0 ? "good" : "bad"} />
             <Cell label="net sharpe" value={fmtNum(c.net_is_sharpe, 2)} tone={(c.net_is_sharpe ?? 0) > 0 ? "good" : "bad"} />
@@ -191,7 +191,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {m && (
         <div className={card("market")}>
-          <h5>Market exposure</h5>
+          <h3>Market exposure</h3>
           <div className="ep-row">
             <Cell label="time in market" value={fmtPct(m.exposure_is, 0)} />
             <Cell label={`beta to ${asset}`} value={fmtNum(m.is?.beta, 2)} />
@@ -211,9 +211,9 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {yrs.length > 0 && (
         <div className="ep-card wide">
-          <h5>
+          <h3>
             Calendar years <span className="micro">strategy vs buy &amp; hold</span>
-          </h5>
+          </h3>
           <div className="ep-years">
             {yrs.map((r) => {
               // log-scaled heights so a +3800% year does not flatten every other year
@@ -252,7 +252,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {e.regimes && (
         <div className={card("regimes")}>
-          <h5>Regimes <span className="micro">annualised return</span></h5>
+          <h3>Regimes <span className="micro">annualised return</span></h3>
           <div className="ep-reg">
             {[...(e.regimes.trend ?? []), ...(e.regimes.volatility ?? [])].map((r) => (
               <div key={r.regime} className="ep-reg-row">
@@ -266,7 +266,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {t && t.n > 0 && (
         <div className={card("trades")}>
-          <h5>Trades <span className="micro">in-sample</span></h5>
+          <h3>Trades <span className="micro">in-sample</span></h3>
           <div className="ep-row">
             <Cell label="trades" value={fmtInt(t.n)} />
             <Cell label="win rate" value={fmtPct(t.win_rate, 0)} />
@@ -282,7 +282,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {d && (
         <div className={card("drawdowns")}>
-          <h5>Drawdowns</h5>
+          <h3>Drawdowns</h3>
           <div className="ep-row">
             <Cell label="worst drawdown" value={fmtPct(d.max_drawdown, 0)} tone={(d.max_drawdown ?? 0) <= -0.35 ? "bad" : ""} />
             <Cell label="longest under water" value={d.longest_underwater_days == null ? "—" : `${fmtInt(d.longest_underwater_days)} d`} />
@@ -292,7 +292,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {(e.replication?.length ?? 0) > 0 && (
         <div className={card("replication")}>
-          <h5>Replication <span className="micro">same rules, other coins</span></h5>
+          <h3>Replication <span className="micro">same rules, other coins</span></h3>
           <div className="ep-reg">
             {e.replication!.map((r) => (
               <div key={r.asset} className="ep-reg-row">
@@ -308,7 +308,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
       )}
       {fam && fam.rate != null && (
         <div className={card("family")}>
-          <h5>Look-alike family</h5>
+          <h3>Look-alike family</h3>
           <div className="ep-row">
             <Cell
               label="share with timing skill"

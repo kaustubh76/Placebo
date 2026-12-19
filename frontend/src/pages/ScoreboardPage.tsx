@@ -1,9 +1,9 @@
 import { useDocumentTitle, BASE_TITLE } from "../hooks";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getScoreboard } from "../api";
 import { NumberTicker } from "../components/motion/Motion";
 import { fmtDate, fmtMs, fmtNum, verdictColor, verdictShort } from "../format";
-import { Link, navigate } from "../router";
+import { Link, navigate, rowLinkProps, useRoute } from "../router";
 import type { ScoreboardData, VerdictCode } from "../types";
 
 type Filter = "ALL" | VerdictCode;
@@ -16,12 +16,72 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "UNTRIALABLE", label: "untrialable" },
 ];
 
+/** The filter lives in the URL (?v=…&q=…) so Back, a reload or a shared link shows the same view. */
+const FILTER_SLUG: Record<Filter, string> = {
+  ALL: "",
+  APPROVED: "approved",
+  NO_BETTER_THAN_PLACEBO: "no-better",
+  FAILED_SAFETY: "failed-safety",
+  UNTRIALABLE: "untrialable",
+};
+
+function filterFromSlug(slug: string | null): Filter {
+  return (Object.keys(FILTER_SLUG) as Filter[]).find((k) => !!slug && FILTER_SLUG[k] === slug) ?? "ALL";
+}
+
+function ledgerUrl(filter: Filter, q: string): string {
+  const p = new URLSearchParams();
+  if (FILTER_SLUG[filter]) p.set("v", FILTER_SLUG[filter]);
+  if (q.trim()) p.set("q", q);
+  const qs = p.toString();
+  return "/scoreboard" + (qs ? `?${qs}` : "");
+}
+
 export function ScoreboardPage() {
   useDocumentTitle(`Ledger — ${BASE_TITLE}`);
   const [data, setData] = useState<ScoreboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("ALL");
-  const [q, setQ] = useState("");
+  const { query } = useRoute();
+  const vParam = query.get("v");
+  const qParam = query.get("q") ?? "";
+  const [filter, setFilterState] = useState<Filter>(() => filterFromSlug(vParam));
+  const [q, setQState] = useState(qParam);
+  const written = useRef(ledgerUrl(filterFromSlug(vParam), qParam));
+  const writeTimer = useRef<number | undefined>(undefined);
+
+  // a URL change from outside (the Ledger nav link, a pasted link) wins over the local view
+  useEffect(() => {
+    const url = ledgerUrl(filterFromSlug(vParam), qParam);
+    if (url === written.current) return;
+    written.current = url;
+    window.clearTimeout(writeTimer.current);
+    setFilterState(filterFromSlug(vParam));
+    setQState(qParam);
+  }, [vParam, qParam]);
+  useEffect(() => () => window.clearTimeout(writeTimer.current), []);
+
+  function writeUrl(f: Filter, text: string, delay: number) {
+    window.clearTimeout(writeTimer.current);
+    const go = () => {
+      const url = ledgerUrl(f, text);
+      if (url === written.current) return;
+      written.current = url;
+      navigate(url, { replace: true, keepScroll: true });
+    };
+    // typing is debounced: one history write per pause, well under browsers' replaceState limits
+    if (delay > 0) writeTimer.current = window.setTimeout(go, delay);
+    else go();
+  }
+  const setFilter = (f: Filter) => {
+    setFilterState(f);
+    writeUrl(f, q, 0);
+  };
+  const setQ = (text: string) => {
+    setQState(text);
+    writeUrl(filter, text, 250);
+  };
+  /** Before leaving for a trial, make sure the URL holds the view being left. */
+  const flushView = () => writeUrl(filter, q, 0);
 
   useEffect(() => {
     let alive = true;
@@ -160,11 +220,16 @@ export function ScoreboardPage() {
               role="link"
               tabIndex={0}
               className="lrow link"
-              onClick={() => navigate(`/trial/${r.id}`)}
+              {...rowLinkProps(`/trial/${r.id}`, flushView)}
               onKeyDown={(e) => {
                 if (e.target !== e.currentTarget) return;
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    window.open(`/trial/${r.id}`, "_blank", "noopener");
+                    return;
+                  }
+                  flushView();
                   navigate(`/trial/${r.id}`);
                 }
               }}
@@ -204,10 +269,7 @@ export function ScoreboardPage() {
                 <button
                   type="button"
                   className="lrow-replay"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigate(`/trial/${r.id}?replay=1`);
-                  }}
+                  {...rowLinkProps(`/trial/${r.id}?replay=1`, flushView)}
                   aria-label={`Replay trial ${r.id}`}
                 >
                   ▶ replay

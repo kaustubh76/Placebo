@@ -29,7 +29,13 @@ export function SpeedRace({ report }: { report: TrialReport }) {
     <div className="race" ref={ref}>
       <div className="race-head">
         <span className="race-x">
-          {go ? <NumberTicker value={ratio} digits={1} duration={RACE_S} delay={0.2} /> : "0.0"}
+          <span className="race-x-live">
+            {go ? <NumberTicker value={ratio} digits={1} duration={RACE_S} delay={0.2} /> : "0.0"}
+          </span>
+          {/* on paper the race never runs: print shows where it ends */}
+          <span className="race-x-print" aria-hidden="true">
+            {ratio.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+          </span>
           <i>×</i>
         </span>
         <p className="race-copy">
@@ -43,7 +49,13 @@ export function SpeedRace({ report }: { report: TrialReport }) {
         <div className="race-lane nexus">
           <span className="race-name micro">nexus ultra-fast</span>
           <div className="race-track">
-            <motion.div className="race-fill" initial={{ width: 0 }} animate={go ? { width: "100%" } : {}} transition={t} />
+            <motion.div
+              className="race-fill"
+              style={{ ["--race-end" as string]: "100%" }}
+              initial={{ width: 0 }}
+              animate={go ? { width: "100%" } : {}}
+              transition={t}
+            />
           </div>
           <span className="race-val micro">{nexusS.toFixed(1)} s · done</span>
         </div>
@@ -52,6 +64,7 @@ export function SpeedRace({ report }: { report: TrialReport }) {
           <div className="race-track">
             <motion.div
               className="race-fill"
+              style={{ ["--race-end" as string]: `${frac * 100}%` }}
               initial={{ width: 0 }}
               animate={go ? { width: `${frac * 100}%` } : {}}
               transition={t}

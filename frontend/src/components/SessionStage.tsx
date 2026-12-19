@@ -127,9 +127,9 @@ export function SessionStage({
           </span>
           <div className="scene-title-slot" aria-live="polite">
             <AnimatePresence mode="popLayout" initial={false}>
-              <motion.h2 key={title} className="scene-title" {...roll} transition={tRoll}>
+              <motion.h1 key={title} className="scene-title" {...roll} transition={tRoll}>
                 {title}
-              </motion.h2>
+              </motion.h1>
             </AnimatePresence>
           </div>
           <div className="scene-caption-slot">

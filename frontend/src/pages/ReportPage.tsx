@@ -26,7 +26,7 @@ export function ReportPage({ trialId }: { trialId: string }) {
         {/not found/i.test(run.error ?? "") ? (
           <div className="fatal">
             <span className="micro bad">404 · trial</span>
-            <h2>No trial with that ID.</h2>
+            <h1>No trial with that ID.</h1>
             <span className="fatal-id mono">{trialId}</span>
             <p className="fatal-sub">It may be private, or the link is mistyped.</p>
             <div className="fatal-links">
@@ -41,7 +41,7 @@ export function ReportPage({ trialId }: { trialId: string }) {
         ) : (
           <div className="fatal">
             <span className="micro bad">could not open the trial</span>
-            <h2>{run.error}</h2>
+            <h1>{run.error}</h1>
             <Link to="/" className="text-btn big">
               ← put a strategy on trial
             </Link>
@@ -78,7 +78,7 @@ export function ReportPage({ trialId }: { trialId: string }) {
       fallback={(message) => (
         <div className="fatal">
           <span className="micro bad">trial failed</span>
-          <h2>{message}</h2>
+          <h1>{message}</h1>
           <Link to="/" className="text-btn big">
             ← put a strategy on trial
           </Link>

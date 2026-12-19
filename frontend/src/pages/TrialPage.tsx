@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getExamples } from "../api";
+import { getExamples, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
 import { DocketTicker } from "../components/DocketTicker";
 import { LaunchRail } from "../components/LaunchRail";
@@ -20,7 +20,7 @@ export function TrialPage() {
   const runner = useTrialRunner();
   const { run, startLive, runDemo, attach, replay, reset } = runner;
   const { query } = useRoute();
-  const [examples, setExamples] = useState<ExampleStrategy[]>([]);
+  const [examples, setExamples] = useState<ExampleStrategy[]>(knownExamples);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastSource, setLastSource] = useState("");
   const booted = useRef(false);
@@ -75,7 +75,7 @@ export function TrialPage() {
       fallback={(message) => (
         <div className="fatal">
           <span className="micro bad">trial failed</span>
-          <h2>{message}</h2>
+          <h1>{message}</h1>
           <button type="button" className="text-btn big" onClick={backToIdle}>
             ← start a new trial
           </button>

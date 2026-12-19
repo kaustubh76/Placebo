@@ -18,9 +18,10 @@ export function Toaster() {
       }, 2400);
     });
   }, []);
-  if (!items.length) return null;
+  // The live region stays mounted while empty: one that appears together with its first message is
+  // often not announced by screen readers.
   return (
-    <div className="toaster" role="status" aria-live="polite">
+    <div className={`toaster ${items.length ? "" : "idle"}`} role="status" aria-live="polite">
       {items.map((it) => (
         <div key={it.id} className="toast">
           {it.message}

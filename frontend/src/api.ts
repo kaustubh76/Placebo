@@ -104,9 +104,54 @@ export async function listTrials(limit = 40): Promise<TrialListItem[]> {
   return data.trials ?? [];
 }
 
-export async function getExamples(): Promise<ExampleStrategy[]> {
-  const data = await request<{ examples: ExampleStrategy[] }>("/api/examples");
-  return data.examples ?? [];
+// The launcher's examples are kept for the session and remembered between visits, so the "try" row is
+// drawn on the first paint instead of arriving a moment later and pushing the editor down.
+const EXAMPLES_STORE = "placebo.examples.v1";
+let examplesCache: ExampleStrategy[] | null = null;
+let examplesPending: Promise<ExampleStrategy[]> | null = null;
+
+function validExamples(v: unknown): ExampleStrategy[] | null {
+  if (!Array.isArray(v)) return null;
+  const ok = v.every(
+    (e) =>
+      !!e &&
+      typeof e === "object" &&
+      typeof (e as ExampleStrategy).id === "string" &&
+      typeof (e as ExampleStrategy).title === "string" &&
+      typeof (e as ExampleStrategy).format === "string" &&
+      typeof (e as ExampleStrategy).source === "string",
+  );
+  return ok ? (v as ExampleStrategy[]) : null;
+}
+
+/** Examples available without waiting: this session's answer, else the last visit's (or none). */
+export function knownExamples(): ExampleStrategy[] {
+  if (examplesCache) return examplesCache;
+  try {
+    return validExamples(JSON.parse(localStorage.getItem(EXAMPLES_STORE) || "null")) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function getExamples(): Promise<ExampleStrategy[]> {
+  if (!examplesPending) {
+    examplesPending = request<{ examples: ExampleStrategy[] }>("/api/examples")
+      .then((data) => {
+        const list = validExamples(data.examples) ?? [];
+        examplesCache = list;
+        try {
+          localStorage.setItem(EXAMPLES_STORE, JSON.stringify(list));
+        } catch {
+          // storage full or blocked: the next visit simply fetches again
+        }
+        return list;
+      })
+      .finally(() => {
+        examplesPending = null;
+      });
+  }
+  return examplesPending;
 }
 
 export function getScoreboard(): Promise<ScoreboardData> {

@@ -104,3 +104,24 @@ export function useArrivedWhileHidden(trigger: boolean): boolean {
   }, [flag]);
   return flag;
 }
+
+// ----------------------------------------------------------------- scroll boxes
+/**
+ * Ref callback for a box that may scroll (a wide table, a JSON block). While its content overflows it
+ * becomes a Tab stop, so keyboard users can reach it and scroll it with the arrow keys; when nothing
+ * overflows it adds no stop. Stable identity, so it can be passed straight to `ref`.
+ */
+export function scrollReachable(el: HTMLElement | null): (() => void) | undefined {
+  if (!el || typeof ResizeObserver === "undefined") return undefined;
+  const check = () => {
+    const over = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+    if (over) el.setAttribute("tabindex", "0");
+    else el.removeAttribute("tabindex");
+  };
+  check();
+  const ro = new ResizeObserver(check);
+  ro.observe(el);
+  for (const child of Array.from(el.children)) ro.observe(child);
+  return () => ro.disconnect();
+}
+

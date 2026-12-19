@@ -45,7 +45,7 @@ function Scenario({ title, s, capital, tone }: { title: string; s: DosageStats |
   if (!s) return null;
   return (
     <div className={`ds-sc ${tone ?? ""}`}>
-      <h5>{title}</h5>
+      <h3>{title}</h3>
       <div className="ds-sc-main">
         <b>{money(s.final_p50)}</b>
         <span className="micro">median after the horizon</span>

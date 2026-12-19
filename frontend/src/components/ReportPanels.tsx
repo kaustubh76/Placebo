@@ -11,7 +11,7 @@ import {
   fmtTokens,
   copyText,
 } from "../format";
-import { toast } from "../hooks";
+import { scrollReachable, toast } from "../hooks";
 import type { RunLogEntry, TrialReport } from "../types";
 
 // ------------------------------------------------------------------ primitives
@@ -50,7 +50,7 @@ export function JsonBlock({ value, maxHeight }: { value: unknown; maxHeight?: nu
       >
         copy
       </button>
-      <pre style={maxHeight ? { maxHeight, overflow: "auto" } : undefined}>{text}</pre>
+      <pre ref={scrollReachable} style={maxHeight ? { maxHeight, overflow: "auto" } : undefined}>{text}</pre>
     </div>
   );
 }
@@ -129,7 +129,7 @@ export function SafetyPanel({ report }: { report: TrialReport }) {
       {cps.length > 0 && (
         <div className="pnl-block">
           <div className="micro pnl-cap">time-travel test · 8 checkpoints · future bars shuffled</div>
-          <div className="tbl-wrap">
+          <div className="tbl-wrap" ref={scrollReachable}>
             <table className="tbl">
               <thead>
                 <tr>
@@ -304,7 +304,7 @@ export function TranslationPanel({ report }: { report: TrialReport }) {
       {choices.length > 0 && (
         <div className="pnl-block">
           <div className="micro pnl-cap">choice manifest · the free choices siblings vary</div>
-          <div className="tbl-wrap">
+          <div className="tbl-wrap" ref={scrollReachable}>
             <table className="tbl">
               <thead>
                 <tr>
@@ -384,7 +384,7 @@ export function PlaceboPanel({ report }: { report: TrialReport }) {
           </div>
           <div className="pnl-block">
             <div className="micro pnl-cap">sibling scores · click a column to sort</div>
-            <div className="tbl-wrap" style={{ maxHeight: showAll ? 520 : undefined, overflowY: "auto" }}>
+            <div className="tbl-wrap" ref={scrollReachable} style={{ maxHeight: showAll ? 520 : undefined, overflowY: "auto" }}>
               <table className="tbl sortable">
                 <thead>
                   <tr>
@@ -597,7 +597,7 @@ export function RunLogTable({ report }: { report: TrialReport }) {
   const totalOut = log.reduce((a, r) => a + (r.output_tokens ?? 0), 0);
   const totalCost = log.reduce((a, r) => a + (r.cost_usd ?? 0), 0);
   return (
-    <div className="tbl-wrap">
+    <div className="tbl-wrap" ref={scrollReachable}>
       <table className="tbl compact">
         <thead>
           <tr>
@@ -664,7 +664,7 @@ export function SpeedPanel({ report }: { report: TrialReport }) {
   const claudePhases = Object.entries(c.by_phase || {});
   return (
     <div className="pnl-stack">
-      <div className="tbl-wrap">
+      <div className="tbl-wrap" ref={scrollReachable}>
         <table className="tbl">
           <thead>
             <tr>
@@ -701,7 +701,7 @@ export function SpeedPanel({ report }: { report: TrialReport }) {
       {claudePhases.length > 0 && (
         <div className="pnl-block">
           <div className="micro pnl-cap">claude calls</div>
-          <div className="tbl-wrap">
+          <div className="tbl-wrap" ref={scrollReachable}>
             <table className="tbl">
               <thead>
                 <tr>

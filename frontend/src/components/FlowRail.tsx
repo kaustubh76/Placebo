@@ -190,7 +190,7 @@ export function FlowRail({ mode, run, shown = null, peek = null, onGate, onHover
   return (
     <div
       className={`rail ${mode}`}
-      role="list"
+      role="group"
       aria-label="Trial pipeline"
       style={vcolor ? ({ ["--vcolor" as string]: vcolor } as CSSProperties) : undefined}
       onMouseLeave={() => onHover?.(null)}
@@ -259,7 +259,6 @@ export function FlowRail({ mode, run, shown = null, peek = null, onGate, onHover
             <button
               key={name}
               type="button"
-              role="listitem"
               className={cls}
               style={{ left: `${pct(i)}%` }}
               onClick={() => onGate?.(name)}
@@ -273,7 +272,7 @@ export function FlowRail({ mode, run, shown = null, peek = null, onGate, onHover
           ) : (
             <div
               key={name}
-              role="listitem"
+              role="img"
               className={cls}
               style={{ left: `${pct(i)}%` }}
               onMouseEnter={() => onHover?.(name)}

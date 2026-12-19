@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { VERDICT_META, copyText, fmtInt, fmtMs, verdictColor, verdictShort } from "../format";
 import { toast, useTypewriter } from "../hooks";
@@ -6,6 +7,18 @@ import { assumptionsOf } from "../flow";
 import { EASE_OUT } from "../motion";
 import { tidyProse, tokenizeProse } from "../prose";
 import type { TrialReport } from "../types";
+
+function renderProse(tokens: ReturnType<typeof tokenizeProse>) {
+  return tokens.map((t, i) =>
+    t.kind === "text" ? (
+      <span key={i}>{t.text}</span>
+    ) : (
+      <b key={i} className={t.kind === "num" ? "xn" : "xv"}>
+        {t.text}
+      </b>
+    ),
+  );
+}
 
 function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
@@ -73,7 +86,18 @@ export function VerdictHero({
   const color = verdictColor(code);
   const prose = useMemo(() => tidyProse(report.explanation ?? ""), [report.explanation]);
   const typed = useTypewriter(prose, 15, !reduce && !skip);
-  const tokens = useMemo(() => tokenizeProse(typed), [typed]);
+  // once skipped (a click, or printing) the full text shows in the same render, not one effect later
+  const shown = skip ? prose : typed;
+  const tokens = useMemo(() => tokenizeProse(shown), [shown]);
+  // the finished text, laid out invisibly under the typed one: the hero takes its final height at once,
+  // so the vital signs and everything below never slide down while the sentence types itself
+  const fullTokens = useMemo(() => tokenizeProse(prose), [prose]);
+  // printing mid-typewriter would put half a sentence on paper: finish it first
+  useEffect(() => {
+    const finish = () => flushSync(() => setSkip(true));
+    window.addEventListener("beforeprint", finish);
+    return () => window.removeEventListener("beforeprint", finish);
+  }, []);
   const st = report.stats;
   const fd = report.safety?.first_diff;
   const isDemo = demo || trialId.startsWith("demo-");
@@ -149,6 +173,10 @@ export function VerdictHero({
           <button type="button" className="text-btn" onClick={downloadJson}>
             json
           </button>
+          <i />
+          <button type="button" className="text-btn" onClick={() => window.print()} title="Print the dossier, or save it as a PDF">
+            save pdf
+          </button>
           {!isDemo && (
             <>
               <i />
@@ -205,6 +233,8 @@ export function VerdictHero({
         </div>
 
         <div className="hero-copy" onClick={() => setSkip(true)}>
+          {/* the page's main heading: the diagnosis when there is one, otherwise the verdict itself */}
+          {!(diag && v2) && <h1 className="sr-only">{`Verdict: ${short.toLowerCase()} · trial ${trialId}`}</h1>}
           {diag && v2 && (
             <motion.div
               className="hero-diag"
@@ -213,20 +243,17 @@ export function VerdictHero({
               transition={{ duration: 0.45, ease: EASE_OUT, delay: handoff ? 0.9 : 0.25 }}
             >
               <span className="micro">diagnosis</span>
-              <h2 className="hero-diag-title">{diag.title}</h2>
+              <h1 className="hero-diag-title">{diag.title}</h1>
               <p className="hero-diag-line">{diag.headline}</p>
             </motion.div>
           )}
           <p className="hero-expl" aria-label={prose}>
-            {tokens.map((t, i) =>
-              t.kind === "text" ? (
-                <span key={i}>{t.text}</span>
-              ) : (
-                <b key={i} className={t.kind === "num" ? "xn" : "xv"}>
-                  {t.text}
-                </b>
-              ),
+            {shown !== prose && (
+              <span className="hero-expl-ghost" aria-hidden="true">
+                {renderProse(fullTokens)}
+              </span>
             )}
+            <span className="hero-expl-typed">{renderProse(tokens)}</span>
           </p>
           {st ? (
             <>

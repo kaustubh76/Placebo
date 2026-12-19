@@ -55,7 +55,7 @@ export function Shell() {
       </Link>
       <nav className="strip-nav" aria-label="Primary">
         {nav.map((n) => (
-          <Link key={n.to} to={n.to} className={`strip-link ${n.on ? "on" : ""}`}>
+          <Link key={n.to} to={n.to} className={`strip-link ${n.on ? "on" : ""}`} current={n.on}>
             {n.label}
           </Link>
         ))}

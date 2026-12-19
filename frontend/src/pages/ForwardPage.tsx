@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getForwardBoard } from "../api";
 import { fmtDate, fmtInt, fmtNum, fmtSignedPct, timeAgo, verdictColor, verdictShort } from "../format";
 import { BASE_TITLE, useDocumentTitle } from "../hooks";
-import { Link, navigate } from "../router";
+import { Link, rowLinkProps } from "../router";
 import type { ForwardBoard } from "../types";
 
 const TONE: Record<string, string> = {
@@ -77,7 +77,7 @@ export function ForwardPage() {
             </thead>
             <tbody>
               {runs.map((r) => (
-                <tr key={r.id} className="fwp-row" onClick={() => navigate(`/trial/${r.trial_id}`)}>
+                <tr key={r.id} className="fwp-row" {...rowLinkProps(`/trial/${r.trial_id}`)}>
                   <td>
                     <Link to={`/trial/${r.trial_id}`} className="text-btn">
                       {r.trial_id}
