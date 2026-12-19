@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { DEMO_KINDS } from "../demo";
-import { fmtMs, PHASE_META, PHASE_ORDER, VERDICT_META } from "../format";
+import { fmtDay, fmtMs, PHASE_META, PHASE_ORDER, VERDICT_META } from "../format";
 import type { PhaseName } from "../format";
 import { GATE_TARGET, gateFinding, outcomesFor, runOrder } from "../flow";
 import { BASE_TITLE, useArrivedWhileHidden, useDocumentTitle, useNow } from "../hooks";
@@ -64,16 +63,14 @@ function ModeLine({
   onExit?: () => void;
 }) {
   const { run, skip } = runner;
-  if (run.mode !== "demo" && run.mode !== "replay") return null;
-  if (run.mode === "replay" && mode === "result") return null;
-  const demoLabel = DEMO_KINDS.find((d) => d.kind === (run.trialId || "").replace("demo-", ""))?.label;
+  if (run.mode !== "replay" || mode === "result") return null;
+  // which real run this is, and when it ran: a replay never stands in for a run that did not happen
+  const recordedAt = run.preview?.created_at ? fmtDay(run.preview.created_at) : null;
   return (
-    <div className={`demo-line ${run.mode}`}>
-      <span className="demo-pill">{run.mode}</span>
+    <div className="demo-line replay">
+      <span className="demo-pill">replay</span>
       <span className="micro">
-        {run.mode === "demo"
-          ? `synthetic events · no model calls · nothing saved${demoLabel ? ` · ${demoLabel}` : ""}`
-          : "the recorded events of a real run · long waits shortened"}
+        {`recorded events of trial ${run.trialId ?? "—"}${recordedAt ? ` · ${recordedAt}` : ""} · long waits shortened`}
       </span>
       <span className="demo-line-actions">
         {mode === "session" && (
@@ -81,9 +78,9 @@ function ModeLine({
             skip to result ▸▸
           </button>
         )}
-        {run.mode === "demo" && onExit && (
+        {onExit && (
           <button type="button" className="text-btn" onClick={onExit}>
-            exit demo
+            back
           </button>
         )}
       </span>
@@ -119,7 +116,7 @@ export function Chamber({
   claim = null,
   idle,
   onNew,
-  onExitDemo,
+  onExitReplay,
   onReplay,
   fallback,
 }: {
@@ -130,7 +127,8 @@ export function Chamber({
   /** The idle composition (TrialPage only). */
   idle?: IdleSlots;
   onNew: () => void;
-  onExitDemo?: () => void;
+  /** Leave a replay that is still playing and return to the idle page. */
+  onExitReplay?: () => void;
   onReplay?: (trialId: string) => void;
   /** Rendered in the stage when the run failed before producing a report. */
   fallback?: (message: string) => ReactNode;
@@ -162,21 +160,32 @@ export function Chamber({
     }
     if (mode === "result") {
       const target = GATE_TARGET[name];
-      if (target.evidence) setFocus({ key: target.evidence, n: Date.now() });
-      else if (target.anchor) {
+      // the section a gate leads to is recorded in the URL, so a reload or a copied link returns to it
+      // (replaceState: no history entry, Back still leaves the dossier)
+      const mark = (anchor: string) => {
+        try {
+          window.history.replaceState(window.history.state, "", `#${anchor}`);
+        } catch {
+          // history unavailable: the jump itself still works
+        }
+      };
+      if (target.evidence) {
+        setFocus({ key: target.evidence, n: Date.now() });
+        mark("findings");
+      } else if (target.anchor) {
         document.getElementById(target.anchor)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        mark(target.anchor);
       }
     }
   };
 
   const failedNoReport = run.status === "failed" && !run.report;
   const trialId = run.trialId ?? run.report?.trial_id ?? "trial";
-  const isDemo = run.mode === "demo" || trialId.startsWith("demo-");
 
   // The tab follows the chamber, so a trial left running in a background tab still reads.
   let title = `${BASE_TITLE} — put a strategy on trial`;
   if (mode === "session") {
-    const pre = run.mode === "demo" ? "demo · " : run.mode === "replay" ? "▶ replay · " : "";
+    const pre = run.mode === "replay" ? "▶ replay · " : "";
     if (failedNoReport) title = `✕ trial failed — ${BASE_TITLE}`;
     else if (director.shown) {
       const idx = runOrder(run.phases).indexOf(director.shown) + 1;
@@ -228,6 +237,7 @@ export function Chamber({
             run={mode === "idle" ? undefined : run}
             shown={director.shown}
             peek={peek}
+            hovered={mode === "idle" ? hovered : null}
             onGate={mode === "idle" ? undefined : onGate}
             onHover={mode === "result" || mode === "idle" ? setHovered : undefined}
           />
@@ -277,7 +287,7 @@ export function Chamber({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: EASE_OUT, delay: mode === "session" ? 0.5 : 0.2 }}
           >
-            <ModeLine runner={runner} mode={mode} onExit={onExitDemo} />
+            <ModeLine runner={runner} mode={mode} onExit={onExitReplay} />
           </motion.div>
         )}
 
@@ -329,13 +339,12 @@ export function Chamber({
           <ResultView
             report={run.report}
             trialId={trialId}
-            demo={isDemo}
             onNew={onNew}
             handoff={!run.restored}
             focus={focus}
             source={source || undefined}
             onOpenEvidence={(key) => setFocus({ key, n: Date.now() })}
-            onReplay={!isDemo && onReplay ? () => onReplay(trialId) : undefined}
+            onReplay={onReplay ? () => onReplay(trialId) : undefined}
           />
         )}
       </div>

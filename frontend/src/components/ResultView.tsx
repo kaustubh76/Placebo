@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { useHashLanding } from "../hooks";
 import { Link } from "../router";
 import type { TrialReport } from "../types";
 import { DoctorPanel } from "./DoctorPanel";
@@ -19,7 +20,6 @@ import { VitalStrip } from "./VitalStrip";
 export function ResultView({
   report,
   trialId,
-  demo,
   onNew,
   handoff,
   onReplay,
@@ -29,7 +29,6 @@ export function ResultView({
 }: {
   report: TrialReport;
   trialId: string;
-  demo?: boolean;
   onNew?: () => void;
   /** The result follows a session on this page: the stamp travels in from the stage. */
   handoff?: boolean;
@@ -39,22 +38,23 @@ export function ResultView({
   source?: string;
   onOpenEvidence?: (key: string) => void;
 }) {
+  // /trial/<id>#forward (or #doctor, #dosage, ...) lands on that section once it has rendered
+  useHashLanding(true);
   const [doctorKick, setDoctorKick] = useState(0);
   const hasHist = (report.placebo?.sharpes?.length ?? 0) > 0;
-  const isDemo = !!demo || trialId.startsWith("demo-");
   const v2 = !!report.verdict?.gates?.length;
   const hasStrategy = !!report.translation?.strategy && !!report.stats;
-  const canDoctor = !isDemo && v2 && hasStrategy;
-  const canLive = !isDemo && hasStrategy;
+  const canDoctor = v2 && hasStrategy;
+  const canLive = hasStrategy;
   const nulls = v2 ? report.random_null?.sharpes ?? null : null;
   const ledger = report.ledger;
   // one claim check per report view: the hero strip and the claim panel share it
-  const cc = useClaimCheck(report, trialId, isDemo);
+  const cc = useClaimCheck(report, trialId);
   // filed with a post's claim: answer it first; otherwise a compact panel lower down
   const claimLeads = !!filedClaim(report);
   const claimPanel = (
     <Guard label="claim on trial">
-      <ClaimPanel report={report} demo={isDemo} cc={cc} variant={claimLeads ? "lead" : "compact"} />
+      <ClaimPanel report={report} cc={cc} variant={claimLeads ? "lead" : "compact"} />
     </Guard>
   );
   // the print header's timestamp is taken at the moment of printing, not when the page opened
@@ -69,7 +69,7 @@ export function ResultView({
       <div className="print-head" aria-hidden="true">
         <span className="micro">placebo · trial dossier · {trialId}</span>
         <span className="micro">
-          {isDemo ? "preview state · no model calls" : `${window.location.origin}/trial/${trialId}`}
+          {`${window.location.origin}/trial/${trialId}`}
         </span>
         <span className="micro">
           printed {printedAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
@@ -79,7 +79,6 @@ export function ResultView({
         <VerdictHero
           report={report}
           trialId={trialId}
-          demo={demo}
           handoff={handoff}
           onReplay={onReplay}
           source={source}
@@ -171,7 +170,7 @@ export function ResultView({
         </section>
       )}
 
-      {report.curves?.blind && !isDemo && (
+      {report.curves?.blind && (
         <section className="result-sec" id="blind">
           <div className="sec-head">
             <h2 className="micro">double-blind test</h2>

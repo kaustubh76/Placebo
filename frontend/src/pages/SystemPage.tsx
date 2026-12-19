@@ -1,5 +1,5 @@
-import { useDocumentTitle, BASE_TITLE } from "../hooks";
-import { useEffect, useState } from "react";
+import { useDocumentTitle, BASE_TITLE, usePoll } from "../hooks";
+import { useState } from "react";
 import { ApiError, getHealth } from "../api";
 import { fmtInt, fmtPct, fmtTokens } from "../format";
 import type { HealthData } from "../types";
@@ -14,25 +14,23 @@ export function SystemPage() {
   const [errStatus, setErrStatus] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  function load() {
+  function load(signal?: AbortSignal) {
     setLoading(true);
-    getHealth()
+    return getHealth()
       .then((h) => {
+        if (signal?.aborted) return;
         setHealth(h);
         setError(null);
       })
       .catch((e) => {
+        if (signal?.aborted) return;
         setError(e instanceof Error ? e.message : String(e));
         setErrStatus(e instanceof ApiError ? e.status : 0);
       })
-      .finally(() => setLoading(false));
+      .finally(() => !signal?.aborted && setLoading(false));
   }
 
-  useEffect(() => {
-    load();
-    const id = window.setInterval(load, 15000);
-    return () => window.clearInterval(id);
-  }, []);
+  usePoll((signal) => load(signal), 15_000);
 
   // every figure is read defensively: an older or newer API may omit a block
   const router = health?.router;
@@ -49,7 +47,7 @@ export function SystemPage() {
           <span className="micro">diagnostics</span>
           <h1 className="page-title">Instruments</h1>
         </div>
-        <button type="button" className="text-btn big" onClick={load} disabled={loading}>
+        <button type="button" className="text-btn big" onClick={() => void load()} disabled={loading}>
           {loading ? "checking…" : "re-check"}
         </button>
       </header>

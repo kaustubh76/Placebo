@@ -32,7 +32,7 @@ function resolveColor(c: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#8798b3";
 }
 
-export function shareModel(report: TrialReport, trialId: string, res: ClaimCheck | null, demo: boolean): ShareModel {
+export function shareModel(report: TrialReport, trialId: string, res: ClaimCheck | null): ShareModel {
   const code = report.verdict?.code ?? "UNTRIALABLE";
   const diag = report.diagnosis ?? report.verdict?.diagnosis ?? null;
   const c = filedClaim(report);
@@ -69,7 +69,7 @@ export function shareModel(report: TrialReport, trialId: string, res: ClaimCheck
         }
       : null,
     fingerprint: report.derived?.fingerprint?.short ?? null,
-    url: demo ? window.location.origin : `${window.location.origin}/trial/${trialId}`,
+    url: `${window.location.origin}/trial/${trialId}`,
     disclaimer: "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.",
   };
 }

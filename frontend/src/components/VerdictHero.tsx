@@ -66,7 +66,6 @@ function caseFile(report: TrialReport, v2: boolean): [string, string][] {
 export function VerdictHero({
   report,
   trialId,
-  demo,
   handoff = false,
   onReplay,
   source,
@@ -75,7 +74,6 @@ export function VerdictHero({
 }: {
   report: TrialReport;
   trialId: string;
-  demo?: boolean;
   /** The stamp arrives from the session stage (shared layout) instead of slamming again. */
   handoff?: boolean;
   onReplay?: () => void;
@@ -107,7 +105,6 @@ export function VerdictHero({
   }, []);
   const st = report.stats;
   const fd = report.safety?.first_diff;
-  const isDemo = demo || trialId.startsWith("demo-");
   const short = meta?.short ?? verdictShort(code);
   const assumptions = assumptionsOf(report);
   const excerpt = useMemo(() => {
@@ -127,7 +124,7 @@ export function VerdictHero({
     const ok = await copyText(`${window.location.origin}/trial/${trialId}`);
     toast(ok ? "permalink copied" : "copy failed");
   }
-  const model = () => shareModel(report, trialId, claimCheck?.res ?? null, isDemo);
+  const model = () => shareModel(report, trialId, claimCheck?.res ?? null);
   async function copyPost() {
     const ok = await copyText(postCaption(model()));
     toast(ok ? "post copied: claim, verdict, link and disclaimer" : "copy failed");
@@ -183,7 +180,6 @@ export function VerdictHero({
       <div className="hero-top">
         <span className="micro">
           trial {trialId}
-          {isDemo ? " · demo" : ""}
           {report.duration_ms ? ` · ${fmtMs(report.duration_ms)}` : ""}
         </span>
         <div className="hero-share">
@@ -203,14 +199,10 @@ export function VerdictHero({
               <i />
             </>
           )}
-          {!isDemo && (
-            <>
-              <button type="button" className="text-btn" onClick={shareLink}>
-                permalink
-              </button>
-              <i />
-            </>
-          )}
+          <button type="button" className="text-btn" onClick={shareLink}>
+            permalink
+          </button>
+          <i />
           <button type="button" className="text-btn" onClick={copyPost} title="Copy a ready post: the claim, the verdict, the link and the disclaimer">
             copy post
           </button>

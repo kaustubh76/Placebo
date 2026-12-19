@@ -3,7 +3,6 @@
 // gate given at least the beat the stage director will hold it for — so the director never lags
 // the script and the histogram still builds on stage.
 import type { RecordedEvent } from "./api";
-import type { DemoEvent } from "./demo";
 import type { PhaseName } from "./format";
 import type { TrialReport } from "./types";
 import { dwellFor, POST_ROLL } from "./useDirector";
@@ -14,8 +13,15 @@ const GAP_MAX = 1200;
 const SIBLING_SPAN = 4600;
 const FIRST_SIBLING_MAX = 900;
 
+/** One event of a recorded run, re-timed: `at` ms after the replay starts. */
+export interface ScriptEvent {
+  at: number;
+  type: string;
+  payload: Record<string, unknown>;
+}
+
 export interface CompressedRun {
-  events: DemoEvent[];
+  events: ScriptEvent[];
   recordedMs: number;
   scriptMs: number;
 }
@@ -25,7 +31,7 @@ export function compressRecording(recorded: RecordedEvent[], report: TrialReport
   const siblings = recorded.filter((e) => e.type === "sibling_scored").length;
   const sibStep = siblings ? Math.max(18, Math.min(90, SIBLING_SPAN / siblings)) : 0;
   const startedAt = new Map<string, number>();
-  const events: DemoEvent[] = [];
+  const events: ScriptEvent[] = [];
   let at = 120;
   let prevTs = recorded[0].ts;
   let lastDoneAt = -Infinity;

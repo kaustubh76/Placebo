@@ -18,8 +18,43 @@ from backend import config
 
 BASE_URLS = ["https://data-api.binance.vision/api/v3/klines", "https://api.binance.com/api/v3/klines"]
 INTERVAL_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
-FEED_STATS = {"fetches": 0, "bars_added": 0, "errors": 0, "last_error": None, "last_ok": None}
+FEED_STATS = {"fetches": 0, "bars_added": 0, "errors": 0, "last_error": None, "last_ok": None,
+              "cooling": {}}
 _lock = threading.Lock()
+
+# Binance answers 429 when a client asks too often and 418 once it has banned the address for
+# continuing anyway; asking again during either only lengthens the ban. Such an endpoint is left alone
+# for its Retry-After (or these defaults), and a market whose refresh failed on every endpoint waits
+# BACKOFF_BASE_S, doubling up to BACKOFF_MAX_S, instead of retrying on every 60 s loop tick.
+COOLDOWN_S = {418: 3600.0, 429: 600.0}
+BACKOFF_BASE_S = 60.0
+BACKOFF_MAX_S = 1800.0
+_clock = time.monotonic
+_cooldown: dict[str, float] = {}                         # url -> clock time it may be asked again
+_backoff: dict[tuple[str, str], tuple[int, float]] = {}  # (asset, timeframe) -> (failures, next try)
+
+
+def _host(url: str) -> str:
+    return httpx.URL(url).host
+
+
+def _retry_after(resp: httpx.Response) -> float | None:
+    try:
+        v = float(resp.headers.get("Retry-After", ""))
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def _publish_cooling(now: float) -> None:
+    FEED_STATS["cooling"] = {_host(u): round(t - now) for u, t in _cooldown.items() if t > now}
+
+
+def reset_backoff() -> None:
+    """Forget cooldowns and backoffs (tests, and an explicit enrol that must fetch now)."""
+    _cooldown.clear()
+    _backoff.clear()
+    FEED_STATS["cooling"] = {}
 
 
 def _conn() -> sqlite3.Connection:
@@ -96,34 +131,58 @@ def _store(asset: str, timeframe: str, bars: list[tuple]) -> int:
 
 async def refresh(asset: str, timeframe: str, client: httpx.AsyncClient | None = None,
                   now_ms: int | None = None) -> int:
-    """Fetch closed bars after the last stored (live or historical) bar. Returns bars added."""
+    """Fetch closed bars after the last stored (live or historical) bar. Returns bars added.
+
+    `last_ok` moves only when the feed is known to be current: a page was fetched, or no bar was
+    due yet. A failure names every endpoint's answer, e.g. "data-api.binance.vision: HTTP 429;
+    api.binance.com: HTTP 418".
+    """
     iv = INTERVAL_MS[timeframe]
     now_ms = int(now_ms or time.time() * 1000)
+    key = (asset, timeframe)
+    clock = _clock()
+    fails, next_try = _backoff.get(key, (0, 0.0))
+    if clock < next_try:
+        return 0  # this market failed recently: wait out its backoff
     start = max(x for x in (last_live_ms(asset, timeframe), historical_end_ms(asset, timeframe), 0)
                 if x is not None) + iv
     own = client is None
     client = client or httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=8.0))
-    added = 0
+    added, current, failed = 0, False, False
     try:
         for _page in range(20):
             if start + iv > now_ms:
+                current = True  # nothing has closed since the last stored bar
                 break
             params = {"symbol": asset, "interval": timeframe, "startTime": start, "limit": 1000}
-            rows, err = None, None
+            rows, errs = None, []
             for url in BASE_URLS:
+                wait = _cooldown.get(url, 0.0) - _clock()
+                if wait > 0:
+                    errs.append(f"{_host(url)}: cooling down {wait / 60:.0f} min")
+                    continue
                 try:
                     r = await client.get(url, params=params)
                     if r.status_code == 200:
                         rows = r.json()
                         break
-                    err = f"HTTP {r.status_code}"
+                    errs.append(f"{_host(url)}: HTTP {r.status_code}")
+                    if r.status_code in COOLDOWN_S:
+                        _cooldown[url] = _clock() + (_retry_after(r) or COOLDOWN_S[r.status_code])
                 except httpx.HTTPError as exc:
-                    err = f"{type(exc).__name__}"
-            FEED_STATS["fetches"] += 1
+                    errs.append(f"{_host(url)}: {type(exc).__name__}")
+                except ValueError:  # a 200 whose body is not JSON
+                    errs.append(f"{_host(url)}: unreadable body")
+            asked = rows is not None or any("cooling down" not in e for e in errs)
+            if asked:
+                FEED_STATS["fetches"] += 1
             if rows is None:
-                FEED_STATS["errors"] += 1
-                FEED_STATS["last_error"] = f"{asset} {timeframe}: {err}"
+                failed = True
+                if asked:  # every endpoint cooling down is a wait, not a new failure
+                    FEED_STATS["errors"] += 1
+                FEED_STATS["last_error"] = f"{asset} {timeframe}: {'; '.join(errs)}"
                 break
+            current = True
             bars = parse_klines(rows, now_ms, iv)
             if not bars:
                 break
@@ -132,7 +191,13 @@ async def refresh(asset: str, timeframe: str, client: httpx.AsyncClient | None =
             if len(rows) < 1000:
                 break
         FEED_STATS["bars_added"] += added
-        FEED_STATS["last_ok"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        if failed and not added:
+            fails += 1
+            _backoff[key] = (fails, _clock() + min(BACKOFF_BASE_S * 2 ** (fails - 1), BACKOFF_MAX_S))
+        elif current:
+            _backoff.pop(key, None)
+            FEED_STATS["last_ok"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        _publish_cooling(_clock())
     finally:
         if own:
             await client.aclose()

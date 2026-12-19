@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { copyText, fmtInt, fmtNum, fmtPct, fmtSignedPct } from "../format";
+import { copyText, fmtInt, fmtNum, fmtPct, fmtSignedPct, signTone } from "../format";
 import { toast } from "../hooks";
 import { EASE_OUT } from "../motion";
 import type { BlindCurve, Finding, TrialReport } from "../types";
@@ -177,8 +177,8 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
         <div className={card("costs")}>
           <h3>Costs</h3>
           <div className="ep-row">
-            <Cell label="gross sharpe" value={fmtNum(c.gross_is_sharpe, 2)} tone={(c.gross_is_sharpe ?? 0) > 0 ? "good" : "bad"} />
-            <Cell label="net sharpe" value={fmtNum(c.net_is_sharpe, 2)} tone={(c.net_is_sharpe ?? 0) > 0 ? "good" : "bad"} />
+            <Cell label="gross sharpe" value={fmtNum(c.gross_is_sharpe, 2)} tone={signTone(c.gross_is_sharpe)} />
+            <Cell label="net sharpe" value={fmtNum(c.net_is_sharpe, 2)} tone={signTone(c.net_is_sharpe)} />
             <Cell
               label="break-even / side"
               value={c.breakeven_status === "above 100 bps" ? ">100 bps" : c.breakeven_bps_per_side == null ? "—" : `${fmtNum(c.breakeven_bps_per_side, 1)} bps`}
@@ -204,7 +204,11 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
             <Cell
               label="holdout: it / market"
               value={`${fmtSignedPct(m.holdout_return, 0)} / ${fmtSignedPct(m.holdout_bh_return, 0)}`}
-              tone={(m.holdout_return ?? 0) > (m.holdout_bh_return ?? 0) ? "good" : "bad"}
+              tone={
+                m.holdout_return == null || m.holdout_bh_return == null
+                  ? ""
+                  : signTone(m.holdout_return - m.holdout_bh_return)
+              }
             />
           </div>
         </div>
@@ -237,7 +241,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
                     })}
                   </svg>
                   <span className="micro">{r.year}</span>
-                  <span className={`ep-yv ${(r.strategy ?? 0) >= 0 ? "good" : "bad"}`}>{fmtSignedPct(r.strategy, 0)}</span>
+                  <span className={`ep-yv ${signTone(r.strategy)}`}>{fmtSignedPct(r.strategy, 0)}</span>
                   <span className="ep-yb">{fmtSignedPct(r.buy_hold, 0)}</span>
                 </div>
               );
@@ -257,7 +261,7 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
             {[...(e.regimes.trend ?? []), ...(e.regimes.volatility ?? [])].map((r) => (
               <div key={r.regime} className="ep-reg-row">
                 <span>{r.regime}</span>
-                <b className={(r.strategy_ann_return ?? 0) >= 0 ? "good" : "bad"}>{fmtSignedPct(r.strategy_ann_return, 0)}</b>
+                <b className={signTone(r.strategy_ann_return)}>{fmtSignedPct(r.strategy_ann_return, 0)}</b>
                 <span className="micro">{fmtInt(r.days)} d · mkt {fmtSignedPct(r.market_ann_return, 0)}</span>
               </div>
             ))}

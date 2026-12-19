@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { usePoll } from "../hooks";
 import { motion, useReducedMotion } from "motion/react";
 import { ApiError, enrollForward, getTrialForward } from "../api";
-import { fmtDate, fmtNum, fmtSignedPct, timeAgo } from "../format";
+import { fmtDate, fmtNum, fmtSignedPct, signTone, timeAgo } from "../format";
 import { EASE_OUT } from "../motion";
 import { Link } from "../router";
 import type { ForwardRun, ForwardSnapshot, TrialReport } from "../types";
@@ -74,20 +75,15 @@ export function ForwardPanel({ trialId, report }: { trialId: string; report: Tri
   const [error, setError] = useState<string | null>(null);
   const eligible = !!report.translation?.strategy && !!report.data?.range_end;
 
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
+  usePoll(
+    (signal) =>
       getTrialForward(trialId)
-        .then((r) => alive && setRun(r))
+        .then((r) => !signal.aborted && setRun(r))
         .catch(() => undefined)
-        .finally(() => alive && setLoading(false));
-    load();
-    const t = window.setInterval(load, 60_000);
-    return () => {
-      alive = false;
-      window.clearInterval(t);
-    };
-  }, [trialId]);
+        .finally(() => !signal.aborted && setLoading(false)),
+    60_000,
+    [trialId],
+  );
 
   async function enroll() {
     setBusy(true);
@@ -149,7 +145,7 @@ export function ForwardPanel({ trialId, report }: { trialId: string; report: Tri
               <div className="ep-row fw-nums">
                 <div className="ep-cell">
                   <span className="micro">forward return</span>
-                  <b className={(snap.forward_return ?? 0) >= 0 ? "good" : "bad"}>{fmtSignedPct(snap.forward_return, 1)}</b>
+                  <b className={signTone(snap.forward_return)}>{fmtSignedPct(snap.forward_return, 1)}</b>
                 </div>
                 <div className="ep-cell">
                   <span className="micro">buy &amp; hold, same days</span>

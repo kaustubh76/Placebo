@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Shell } from "./components/Shell";
 import { Toaster } from "./components/Toaster";
-import { BASE_TITLE, useDocumentTitle } from "./hooks";
+import { BASE_TITLE, useDocumentTitle, useFocusIntoView } from "./hooks";
 import { ForwardPage } from "./pages/ForwardPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { ReportPage } from "./pages/ReportPage";
@@ -26,6 +26,7 @@ function trialIdFrom(path: string): string {
 }
 
 export function App() {
+  useFocusIntoView();
   const { path } = useRoute();
   const reduce = useReducedMotion();
   const [announce, setAnnounce] = useState("");

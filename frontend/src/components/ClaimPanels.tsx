@@ -91,7 +91,18 @@ function stamp(ts: string): string {
 }
 
 function scrollTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const el = document.getElementById(id);
+  if (!el) return;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  // same as the rail's gate jumps: the section is recorded in the URL and takes focus
+  try {
+    window.history.replaceState(window.history.state, "", `#${id}`);
+  } catch {
+    /* history unavailable: the jump itself still works */
+  }
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  el.focus({ preventScroll: true });
 }
 
 const market = (asset?: string, tf?: string) => `${(asset ?? "").replace("USDT", "")} ${tf ?? ""}`.trim();
@@ -106,7 +117,7 @@ export interface ClaimCheckState {
 }
 
 /** One claim-check request per report view, shared by the hero strip and the panel. */
-export function useClaimCheck(report: TrialReport, trialId: string, demo: boolean): ClaimCheckState {
+export function useClaimCheck(report: TrialReport, trialId: string): ClaimCheckState {
   const stored = report.input?.claim ?? null;
   const hasStrategy = !!report.translation?.strategy;
   const [applied, setApplied] = useState<ClaimSpec>(() => stored ?? {});
@@ -115,7 +126,7 @@ export function useClaimCheck(report: TrialReport, trialId: string, demo: boolea
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
   useEffect(() => {
-    if (demo || !hasStrategy) return;
+    if (!hasStrategy) return;
     const my = ++seq.current;
     setBusy(true);
     setErr(null);
@@ -123,7 +134,7 @@ export function useClaimCheck(report: TrialReport, trialId: string, demo: boolea
       .then((r) => my === seq.current && setRes(r))
       .catch((e) => my === seq.current && setErr(e instanceof ApiError ? e.message : "the claim check failed"))
       .finally(() => my === seq.current && setBusy(false));
-  }, [trialId, applied, demo, hasStrategy]);
+  }, [trialId, applied, hasStrategy]);
   const apply = useCallback((c: ClaimSpec) => setApplied(c), []);
   return { res, busy, err, applied, apply };
 }
@@ -391,7 +402,7 @@ function Waterfall({ rows, highlight }: { rows: BarRow[]; highlight: ClaimMetric
                 <td className="cl-barcol">
                   <div className="cl-track" title={`${r.label}: ${pp(v)}`}>
                     <i className="cl-zero" style={{ left: `${zero}%` }} />
-                    {v !== null && (
+                    {v !== null && v !== 0 && (
                       <i className={`cl-bar ${v < 0 ? "neg" : "pos"}`} style={{ left: `${left}%`, width: `max(2px, ${width}%)` }} />
                     )}
                   </div>
@@ -424,7 +435,7 @@ function honestHeadline(hn: HonestN): string {
   )} look-alikes${hn.lineage_tries ? ` + ${fmtInt(hn.lineage_tries)} earlier tries` : ""}). A post that kept the best of more variants than that would not.`;
 }
 
-function HonestNBlock({ hn, onTries, busy, tries, demo }: { hn: HonestN; onTries: (n: number | null) => void; busy: boolean; tries: string; demo?: boolean }) {
+function HonestNBlock({ hn, onTries, busy, tries }: { hn: HonestN; onTries: (n: number | null) => void; busy: boolean; tries: string }) {
   const [draft, setDraft] = useState(tries);
   useEffect(() => setDraft(tries), [tries]);
   const wi = hn.what_if;
@@ -433,7 +444,7 @@ function HonestNBlock({ hn, onTries, busy, tries, demo }: { hn: HonestN; onTries
       <h3 className="cl-h3">How many hidden tries can it absorb?</h3>
       <p className="cl-lead">{honestHeadline(hn)}</p>
       {/* the what-if only matters while it passes: more tries cannot rescue a failing result */}
-      {!demo && hn.passes_now && (
+      {hn.passes_now && (
         <form
           className="cl-whatif"
           onSubmit={(e) => {
@@ -508,12 +519,10 @@ function ClaimForm({ initial, busy, onApply }: { initial: ClaimSpec; busy: boole
  */
 export function ClaimPanel({
   report,
-  demo,
   cc,
   variant,
 }: {
   report: TrialReport;
-  demo?: boolean;
   cc: ClaimCheckState;
   variant: "lead" | "compact";
 }) {
@@ -586,13 +595,12 @@ export function ClaimPanel({
   const honest = hn && (
     <HonestNBlock
       hn={hn}
-      demo={demo}
       busy={busy}
       tries={applied.declared_tries != null ? String(applied.declared_tries) : ""}
       onTries={(n) => apply({ ...applied, declared_tries: n })}
     />
   );
-  const form = hasStrategy && !demo && <ClaimForm key={JSON.stringify(applied)} initial={applied} busy={busy} onApply={apply} />;
+  const form = hasStrategy && <ClaimForm key={JSON.stringify(applied)} initial={applied} busy={busy} onApply={apply} />;
   const table = rows.length > 0 && w && (
     <>
       <p className="micro cl-window">
@@ -639,14 +647,7 @@ export function ClaimPanel({
         </p>
       )}
 
-      {demo && (
-        <p className="cl-note cl-demo">
-          Preview state. In a real trial this section re-runs the same rules on the trial's own bars, step by step: as a post
-          would show it, with real fills, with fees and slippage, and with live stops, next to buy &amp; hold and random timing
-          with the same exposure. The costed step must reproduce the trial exactly, or the check refuses to answer.
-        </p>
-      )}
-      {busy && !res && !demo && <p className="micro cl-wait">re-running the strategy on the trial's own bars…</p>}
+      {busy && !res && <p className="micro cl-wait">re-running the strategy on the trial's own bars…</p>}
       {err && <p className="cl-error warn-txt">{err}</p>}
       {res && !res.available && (
         <p className="cl-error warn-txt">

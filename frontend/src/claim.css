@@ -112,11 +112,6 @@
   margin: 10px 0 0;
   max-width: 82ch;
 }
-.cl-demo {
-  border-left: 2px solid var(--line);
-  padding-left: 12px;
-  margin: 0 0 14px;
-}
 .cl-window,
 .cl-wait {
   margin: 0 0 8px;
@@ -475,4 +470,48 @@
   height: 27px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.045);
+}
+
+/* chamber v15: on phones each row's placeholder matches its own chips, so the editor does not move
+   when the examples arrive (v16: Geist makes the plain chip 26px and the feed chip 29px) */
+@media (max-width: 640px) {
+  .specimen-skel {
+    height: 26px;
+  }
+  .launch-feed .specimen-skel {
+    height: 29px;
+  }
+}
+
+/* chamber v15: white on --blue is 3.23:1; the compare button uses a darker blue that clears 4.5:1 */
+.cl-go {
+  background: #3a68cf;
+}
+.cl-go:hover:not(:disabled) {
+  background: #3563c8;
+}
+
+/* home: real verdicts (stored runs, replayed). Each label is a full sentence of facts, so the row is
+   a short list: the caption, then one run per line, at every width. */
+.demo-row.showcase-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.showcase-row > .micro {
+  margin-bottom: 4px;
+}
+.showcase-row .specimen-skel {
+  height: 21px;
+}
+.showcase-row .demo-link {
+  text-align: left;
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  .demo-row.showcase-row {
+    display: flex;
+    gap: 6px;
+  }
 }

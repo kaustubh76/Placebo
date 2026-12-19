@@ -5,7 +5,7 @@ them:
 
 1. **Idle**: a headline, the eight-gate flow rail with a travelling heartbeat, and a single
    glass launch rail (specimen chips, expanding editor, settings popover, launch control). Below
-   it sit a quiet docket of recent trials and the demo previews.
+   it sit a quiet docket of recent trials and a row of real verdicts (stored runs, replayed).
 2. **In session**: on launch the rail glides up and becomes the progress spine. The centre is a
    phase theatre: one gate at a time, each with its own motion graphic driven by real SSE events.
    These are the intake film strip, the time-travel checkpoint scan, source→language translation,
@@ -44,7 +44,7 @@ A scene shows only what is actually known at that moment:
   writes the rules. It never shows a guessed translation. The Backtest scene marks the strategy
   as "placed with the verdict", because the nulls aren't streamed. The Safety sweep pulses while
   it runs, and a ✓ appears only once the phase has passed.
-- **Demo and replay.** These already hold the final report (`run.preview`). Each scene can read
+- **Replay.** A replay already holds the final report (`run.preview`). Each scene can read
   its own phase's output: the translated rules and Claude's assumptions, the real 256 random-entry
   nulls with the strategy at its true position, and the actual failing checkpoints or static
   violation. Statistics stay sealed until the verdict.
@@ -76,9 +76,9 @@ npm install
 npm run build
 ```
 
-`vite.config.ts` pins the build to `dist/index.html` + `dist/assets/app.js`, which is what
-`backend/app.py` serves (`/assets` is mounted from `dist/assets`; `/trial/<id>` gets OG tags
-injected into the built HTML).
+`backend/app.py` serves the build: `dist/index.html` for every page and `/assets` mounted from
+`dist/assets` (asset names carry a content hash, so a rebuild is never masked by a cached bundle);
+`/trial/<id>` gets OG tags injected into the built HTML.
 
 ### Iterate with hot reload
 
@@ -90,13 +90,16 @@ injected into the built HTML).
 cd frontend && npm run dev
 ```
 
-## Demo preview (no model calls)
+## Real verdict row (no synthetic data)
 
-`/?demo=approved`, `/?demo=no_better`, `/?demo=failed_safety`, `/?demo=untrialable`, or the
-preview row under the docket. Demo scripts mirror the real event shapes, including the order,
-the near-instant gates, the early-exit verdict without a verdict phase, and
-`ok:true, pass:false` on a safety failure. They play through the same stage, carry an amber
-`demo` pill, never touch the API and are never saved.
+Under the docket, **real verdicts · recorded runs** lists one stored trial per verdict from
+`GET /api/showcase` (backend/showcase.py), each named from the run itself: verdict, strategy,
+market, and the post's claim or the diagnosis. A run qualifies only if it finished under protocol
+v2+, kept its event stream, and is public or a trial of a strategy that ships in `trials/corpus/`.
+An Untrialable caused by the server (sandbox timeout, no sandbox) never counts, and a verdict with
+no qualifying run is simply absent. Clicking replays the run's own recorded events; the mode line
+names the trial and the day it ran. Old `/?demo=<kind>` links open the real run of that verdict.
+`scripts/record_examples.py` records fresh public runs of the examples on a running server.
 
 ## Behaviour worth knowing
 
@@ -137,17 +140,18 @@ src/
   trialState.ts        SSE event reducer + run state (start order, restored, replay)
   flow.ts              real gate order, gate outcomes, findings, gate → evidence map
   useDirector.ts       presentation timeline: dwell, holds, deliberation, hand-off
-  useTrialRunner.ts    live SSE, demo + replay playback, skip, re-attach
+  useTrialRunner.ts    live SSE, replay playback, skip, re-attach
   replay.ts            recorded run → compressed script
-  demo.ts              synthetic event scripts for the four verdicts
   prose.ts             explanation tidying + number/verdict emphasis
   motion.ts            easing, spring and variant tokens
   format.ts / hooks.ts formatting, typewriter, clock, toast bus
   styles.css           the whole visual system
+  fonts.css            self-hosted Instrument Serif + Geist / Geist Mono (latin), with
+                       metric-matched local fallbacks so a font swap moves nothing
   components/
     Chamber.tsx        the persistent rail + idle / session / result composition
-    Shell.tsx          top strip (brand, nav, status, demo pill)
-    FlowRail.tsx       the eight-gate rail (idle heartbeat / session spine / trial record)
+    Shell.tsx          top strip (brand, nav, status)
+    FlowRail.tsx       the eight-gate rail (idle vital-sign trace / session spine / trial record)
     LaunchRail.tsx     intake: specimens, editor, settings popover, launch
     DocketTicker.tsx   recent trials ticker
     SessionStage.tsx   phase theatre, scene switch, gate peek

@@ -3,17 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b101b" />
+    <meta name="theme-color" content="#090b10" />
     <title>PLACEBO — A control group for every AI trading strategy</title>
     <meta name="description" content="Put any trading strategy on trial: a look-ahead safety check, a placebo group of AI look-alike strategies and a random-timing arm, then six pre-registered gates and a single stamp." />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="PLACEBO — A control group for every AI trading strategy" />
-    <meta property="og:description" content="Put any trading strategy on trial: a look-ahead safety check, a placebo group of AI look-alike strategies and a random-timing arm, then six pre-registered gates and a single stamp." />
-    <meta name="twitter:card" content="summary" />
+    <!-- link previews: the title and description above serve every page; the server adds one set of
+         og:/twitter: tags to each /trial/<id> page, so none are repeated here -->
+    <meta property="og:site_name" content="PLACEBO" />
+    <!-- before the stylesheet arrives (dev server), keep the page dark -->
+    <style>html{background:#090b10;color-scheme:dark}</style>
+    <noscript><style>.boot-note{display:none}</style></noscript>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1420'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%235b8def' stroke-width='2.5'/%3E%3Cpath d='M16 7a9 9 0 0 0 0 18z' fill='%235b8def'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- shown until the app mounts and replaces it: the real header, so nothing moves at the hand-over -->
+      <div class="app boot">
+        <div class="spot" aria-hidden="true"></div>
+        <div class="grain" aria-hidden="true"></div>
+        <header class="strip">
+          <a href="/" class="strip-brand" title="PLACEBO">
+            <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="12.5" fill="none" stroke="var(--blue)" stroke-width="2.2" />
+              <path d="M16 3.5a12.5 12.5 0 0 0 0 25z" fill="var(--blue)" />
+              <circle cx="16" cy="16" r="3.2" fill="var(--ink)" />
+              <circle cx="16" cy="16" r="1.4" fill="var(--red)" />
+            </svg>
+            <span class="strip-name">PLACEBO</span>
+          </a>
+          <nav class="strip-nav" aria-label="Primary">
+            <a href="/" class="strip-link">Trial</a>
+            <a href="/library" class="strip-link">Library</a>
+            <a href="/scoreboard" class="strip-link">Ledger</a>
+            <a href="/forward" class="strip-link">Forward</a>
+            <a href="/system" class="strip-link">Instruments</a>
+          </nav>
+        </header>
+        <main class="main boot-main" aria-busy="true">
+          <p class="boot-note micro">opening the chamber</p>
+          <noscript><p class="boot-noscript">PLACEBO needs JavaScript to run its trials. Turn it on and reload the page.</p></noscript>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -75,3 +75,98 @@ def test_forward_snapshot_is_causal_and_consistent():
     assert full["position"] in ("LONG", "FLAT")
     waiting = forward.compute_snapshot({**run, "start_ts": str(df.index[-1])}, df=df)
     assert waiting["status"] == "WAITING"
+
+
+def _feed_setup(monkeypatch, tmp_path, n_new: int = 3):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "t.sqlite")
+    hist = synth_df(300)
+    monkeypatch.setattr(loader, "load_klines", lambda a, tf: (hist.copy(), {"asset": a, "timeframe": tf}))
+    feed.init_tables()
+    feed.reset_backoff()
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(feed, "_clock", lambda: clock["t"])
+    for k in ("fetches", "errors", "bars_added"):
+        monkeypatch.setitem(feed.FEED_STATS, k, 0)
+    monkeypatch.setitem(feed.FEED_STATS, "last_error", None)
+    monkeypatch.setitem(feed.FEED_STATS, "last_ok", None)
+    iv = feed.INTERVAL_MS["1h"]
+    last = int(hist.index[-1].value // 1_000_000)
+    return clock, iv, last + (n_new + 1) * iv + 10
+
+
+@pytest.mark.asyncio
+async def test_feed_names_each_endpoint_and_cools_down_banned_ones(monkeypatch, tmp_path):
+    """A failure lists every endpoint's answer; 418/429 endpoints are not asked again during their
+    cooldown; the market backs off; last_ok stays put until the feed is current again."""
+    clock, iv, now = _feed_setup(monkeypatch, tmp_path)
+    asked: list[str] = []
+    mode = {"ok": False}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        if mode["ok"] and request.url.host == "data-api.binance.vision":
+            start = int(request.url.params["startTime"])
+            return httpx.Response(200, json=[[t, "1", "2", "0.5", "1.5", "5", t + iv - 1]
+                                             for t in range(start, now + iv, iv)])
+        if request.url.host == "data-api.binance.vision":
+            return httpx.Response(429, headers={"Retry-After": "120"})
+        return httpx.Response(418)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await feed.refresh("BTCUSDT", "1h", client=client, now_ms=now) == 0
+        err = feed.FEED_STATS["last_error"]
+        assert "data-api.binance.vision: HTTP 429" in err and "api.binance.com: HTTP 418" in err
+        assert feed.FEED_STATS["errors"] == 1 and feed.FEED_STATS["last_ok"] is None
+        assert set(feed.FEED_STATS["cooling"]) == {"data-api.binance.vision", "api.binance.com"}
+
+        # inside the market's backoff (60 s): no request at all
+        clock["t"] += 30
+        assert await feed.refresh("BTCUSDT", "1h", client=client, now_ms=now) == 0
+        assert asked == ["data-api.binance.vision", "api.binance.com"]
+
+        # backoff over, both endpoints still cooling: still no request, and no new error counted
+        clock["t"] += 60
+        assert await feed.refresh("BTCUSDT", "1h", client=client, now_ms=now) == 0
+        assert len(asked) == 2 and feed.FEED_STATS["errors"] == 1
+        assert "cooling down" in feed.FEED_STATS["last_error"]
+
+        # data-api's Retry-After (120 s) has passed; api.binance.com (418: 1 h) is still left alone
+        clock["t"] += 300
+        mode["ok"] = True
+        added = await feed.refresh("BTCUSDT", "1h", client=client, now_ms=now)
+    assert added == 3 and asked[2:] == ["data-api.binance.vision"]
+    assert feed.FEED_STATS["last_ok"] is not None and ("BTCUSDT", "1h") not in feed._backoff
+    feed.reset_backoff()
+
+
+@pytest.mark.asyncio
+async def test_feed_backoff_doubles_and_caps(monkeypatch, tmp_path):
+    clock, iv, now = _feed_setup(monkeypatch, tmp_path)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    waits = []
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        for _ in range(8):
+            await feed.refresh("ETHUSDT", "1h", client=client, now_ms=now)
+            fails, next_try = feed._backoff[("ETHUSDT", "1h")]
+            waits.append(next_try - clock["t"])
+            clock["t"] = next_try
+    assert waits[:4] == [60, 120, 240, 480] and max(waits) == feed.BACKOFF_MAX_S
+    assert "api.binance.com: ConnectError" in feed.FEED_STATS["last_error"]
+    assert feed.FEED_STATS["cooling"] == {}  # connection errors are not bans
+    feed.reset_backoff()
+
+
+@pytest.mark.asyncio
+async def test_feed_current_market_counts_as_ok(monkeypatch, tmp_path):
+    """No bar due yet: nothing is fetched, and the feed is reported current."""
+    _clock, iv, now = _feed_setup(monkeypatch, tmp_path, n_new=0)
+
+    def handler(request: httpx.Request) -> httpx.Response:  # pragma: no cover - must not be called
+        raise AssertionError("no request expected")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await feed.refresh("SOLUSDT", "1h", client=client, now_ms=now - iv) == 0
+    assert feed.FEED_STATS["fetches"] == 0 and feed.FEED_STATS["last_ok"] is not None

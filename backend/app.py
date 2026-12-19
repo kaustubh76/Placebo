@@ -572,15 +572,14 @@ async def list_trials(limit: int = 50):
     return JSONResponse({"trials": store.list_trials(limit=limit, public_only=config.HOSTED)})
 
 
-@app.get("/api/examples")
-async def examples():
+def _examples_list() -> list[dict]:
     manifest_path = config.CORPUS_DIR / "examples" / "manifest.json"
     if not manifest_path.exists():
-        return JSONResponse({"examples": []})
+        return []
     try:
         items = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return JSONResponse({"examples": []})
+        return []
     base = manifest_path.parent
     out = []
     for it in items if isinstance(items, list) else []:
@@ -591,7 +590,12 @@ async def examples():
         out.append({**{k: v for k, v in it.items() if k != "file"}, "source": src})
     if not translation_available():
         out = _examples_without_translation(out)
-    return JSONResponse({"examples": out})
+    return out
+
+
+@app.get("/api/examples")
+async def examples():
+    return JSONResponse({"examples": _examples_list()})
 
 
 # Pre-registered library strategies offered as live strategy-language examples when the server
@@ -623,6 +627,15 @@ def _examples_without_translation(examples: list[dict]) -> list[dict]:
         if rid:
             out.append({**ex, "recorded_trial_id": rid})
     return out
+
+
+@app.get("/api/showcase")
+async def showcase():
+    """One real stored run per verdict (protocol v2+, replayable), for the home page's verdict row."""
+    from backend.pipeline import EVAL_POOL
+    from backend.showcase import showcase as real_runs
+    items = await asyncio.get_running_loop().run_in_executor(EVAL_POOL, real_runs)
+    return JSONResponse({"runs": items})
 
 
 @app.get("/api/scoreboard")
@@ -763,6 +776,19 @@ def render_preview_svg(report: dict, fingerprint: str | None = None) -> str:
     return svg
 
 
+def _boot_flags() -> str:
+    """First-paint facts the frontend would otherwise learn only after /api/health or /api/examples
+    return: a hosted copy can show its note and its honest launch hint from the first paint, and the
+    launcher only reserves a "from the feed" row when there will be feed examples to fill it."""
+    # only examples the launcher shows live fill the feed row: a recorded run opens from the note instead
+    feed = 1 if any((e.get("claim") or {}).get("metric") and not e.get("recorded_trial_id") for e in _examples_list()) else 0
+    return (
+        f"<script>window.PLACEBO_HOSTED={1 if config.HOSTED else 0};"
+        f"window.PLACEBO_TRANSLATION_OFF={0 if translation_available() else 1};"
+        f"window.PLACEBO_FEED={feed}</script>"
+    )
+
+
 def _spa_html(title: str, description: str, image_url: str, url: str) -> str:
     index = _DIST / "index.html"
     if index.exists():
@@ -785,7 +811,7 @@ def _spa_html(title: str, description: str, image_url: str, url: str) -> str:
         if "<title>" in html:
             import re
             html = re.sub(r"<title>.*?</title>", f"<title>{_esc(title)}</title>", html, count=1)
-        return html.replace("</head>", meta + "</head>", 1)
+        return html.replace("</head>", meta + _boot_flags() + "</head>", 1)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"/>
 <title>{_esc(title)}</title>
@@ -839,7 +865,7 @@ async def spa(path: str, request: Request):
             return HTMLResponse(_spa_html(title, description, f"{base}/api/trials/{tid}/card.png",
                                           f"{base}/trial/{tid}"))
     if index.exists():
-        return HTMLResponse(index.read_text(encoding="utf-8"))
+        return HTMLResponse(index.read_text(encoding="utf-8").replace("</head>", _boot_flags() + "</head>", 1))
     return HTMLResponse(
         "<html><body style='font-family:sans-serif;padding:2rem'><h1>PLACEBO API</h1>"
         "<p>Frontend is not built yet. API is available at /api/health.</p></body></html>")

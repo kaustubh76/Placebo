@@ -63,12 +63,12 @@ export interface DiagnosisEvent {
 }
 
 export interface TrialRun {
-  mode: "idle" | "live" | "demo" | "replay";
+  mode: "idle" | "live" | "replay";
   /** True when a finished trial was loaded straight from storage (no events to play). */
   restored: boolean;
   /** For replays: the real wall-clock duration of the recorded run. */
   recordedMs: number | null;
-  /** Demo / replay only: the report the script ends with. Scenes may read their own phase's
+  /** Replay only: the report the script ends with. Scenes may read their own phase's
    *  output from it early; it never unseals statistics before the verdict. */
   preview: TrialReport | null;
   /** Replays have no source text: what we can honestly say about it. */

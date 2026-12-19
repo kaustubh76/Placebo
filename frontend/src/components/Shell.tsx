@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePoll } from "../hooks";
 import { getHealth } from "../api";
 import { Link, useRoute } from "../router";
 import type { HealthData } from "../types";
@@ -15,29 +16,21 @@ export function LogoMark({ size = 22 }: { size?: number }) {
 }
 
 export function Shell() {
-  const { path, query } = useRoute();
+  const { path } = useRoute();
   const [health, setHealth] = useState<HealthData | null>(null);
   const [offline, setOffline] = useState(false);
-  const demo = query.get("demo");
 
-  useEffect(() => {
-    let alive = true;
-    const load = () => {
+  usePoll(
+    (signal) =>
       getHealth()
         .then((h) => {
-          if (!alive) return;
+          if (signal.aborted) return;
           setHealth(h);
           setOffline(false);
         })
-        .catch(() => alive && setOffline(true));
-    };
-    load();
-    const id = window.setInterval(load, 20000);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, []);
+        .catch(() => !signal.aborted && setOffline(true)),
+    20_000,
+  );
 
   const nav = [
     { to: "/", label: "Trial", on: path === "/" || path.startsWith("/trial") },
@@ -61,7 +54,6 @@ export function Shell() {
         ))}
       </nav>
       <div className="strip-right">
-        {demo && <span className="demo-pill">demo</span>}
         <Link
           to="/system"
           className={`strip-status ${offline ? "off" : health?.sandbox_available === false ? "warn" : ""}`}
