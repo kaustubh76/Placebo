@@ -111,6 +111,65 @@ def backtest(df: pd.DataFrame, signals: np.ndarray, fee_bps: float = 10.0,
     )
 
 
+def backtest_same_close(df: pd.DataFrame, signals: np.ndarray, fee_bps: float = 0.0,
+                        slippage_bps: float = 0.0, direction: str = "long_only",
+                        fraction: float = 1.0) -> BacktestResult:
+    """The fill model many posted backtests use: the signal decided at bar t's close is filled at
+    that same close (TradingView's process_orders_on_close, or a hand-rolled signal * return).
+
+    Descriptive only (the claim check's "as a post would show it" step). It is not tradable: the
+    close that confirms a signal is already gone by the time an order can be sent. Trials always
+    use `backtest` (next-open fills).
+    """
+    n = len(df)
+    if n == 0:
+        return BacktestResult(equity=np.zeros(0), total_return=0.0, daily_returns=pd.Series(dtype=float))
+    closes = df["close"].to_numpy(dtype=float)
+    sig = np.asarray(signals, dtype=np.int8)
+    if direction != "long_short":
+        sig = (sig > 0).astype(np.int8)
+    held = np.zeros(n, dtype=np.int8)          # position held over (close t-1, close t]
+    held[1:] = sig[:-1]
+    prev_sig = np.zeros(n, dtype=np.int8)
+    prev_sig[1:] = sig[:-1]
+    frac = float(fraction)
+    c = (float(fee_bps) + float(slippage_bps)) / 1e4 * frac
+    prev_close = np.empty(n, dtype=float)
+    prev_close[0] = closes[0]
+    prev_close[1:] = closes[:-1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ret = held * frac * (closes / prev_close - 1.0)
+    cost = c * np.abs(sig - prev_sig).astype(float)
+    eq = np.cumprod((1.0 + ret) * (1.0 - cost))
+    slip = float(slippage_bps) / 1e4
+    fee = float(fee_bps) / 1e4
+    trades: list[dict] = []
+    pos, entry_bar, entry_px = 0, -1, 0.0
+    for t in np.flatnonzero(sig != prev_sig):
+        t = int(t)
+        if pos != 0:
+            exit_px = closes[t] * (1.0 - slip) if pos > 0 else closes[t] * (1.0 + slip)
+            gross = (exit_px / entry_px - 1.0) if pos > 0 else (1.0 - exit_px / entry_px)
+            trades.append({"entry_bar": entry_bar, "exit_bar": t, "entry_price": float(entry_px),
+                           "exit_price": float(exit_px), "return_pct": float((gross - 2.0 * fee * frac) * 100.0),
+                           "bars_held": t - entry_bar, "side": "long" if pos > 0 else "short"})
+        pos = int(sig[t])
+        if pos != 0:
+            entry_bar = t
+            entry_px = closes[t] * (1.0 + slip) if pos > 0 else closes[t] * (1.0 - slip)
+    if pos != 0 and entry_bar < n - 1:
+        exit_px = float(closes[-1])
+        gross = (exit_px / entry_px - 1.0) if pos > 0 else (1.0 - exit_px / entry_px)
+        trades.append({"entry_bar": entry_bar, "exit_bar": n - 1, "entry_price": float(entry_px),
+                       "exit_price": exit_px, "return_pct": float((gross - 2.0 * fee * frac) * 100.0),
+                       "bars_held": n - 1 - entry_bar, "side": "long" if pos > 0 else "short",
+                       "open_at_end": True})
+    daily = daily_returns(eq, _timestamps(df))
+    avg_hold = float(np.mean([tr["bars_held"] for tr in trades])) if trades else 0.0
+    return BacktestResult(equity=eq, total_return=float(eq[-1] - 1.0), trades=trades,
+                          trade_count=len(trades), avg_hold_bars=avg_hold, daily_returns=daily)
+
+
 def daily_returns(equity: np.ndarray, timestamps: pd.Series | pd.DatetimeIndex) -> pd.Series:
     idx = pd.DatetimeIndex(pd.to_datetime(timestamps, utc=True))
     s = pd.Series(equity, index=idx)

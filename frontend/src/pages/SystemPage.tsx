@@ -90,6 +90,12 @@ export function SystemPage() {
                 <span>docker</span>
                 <b className="mono">{health.sandbox_mode === "docker" ? "available" : (health.docker_reason ?? "—")}</b>
               </div>
+              {health.sandbox_available === false && (
+                <div className="inst-kv">
+                  <span>python trials</span>
+                  <b className="mono inst-warn">{health.sandbox_reason ?? "no sandbox on this platform"}</b>
+                </div>
+              )}
               <p className="micro inst-note">
                 only the pasted python runs here — never ai output; network denied, time and memory capped
               </p>

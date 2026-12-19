@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { MAX_SOURCE_CHARS } from "../api";
+import { MAX_SOURCE_CHARS, getHealth } from "../api";
 import { detectFormat, scopeWarning } from "../format";
-import type { ExampleStrategy, TrialSpec } from "../types";
+import type { ClaimSpec, ExampleStrategy, TrialSpec } from "../types";
+import { ClaimInput, claimToSend, exampleHook } from "./ClaimPanels";
 
 const STORAGE_KEY = "placebo.form.v2";
 
@@ -95,13 +96,24 @@ export function LaunchRail({
   busy,
   error,
   onSubmit,
+  preselect = null,
+  openClaimSignal = 0,
 }: {
   examples: ExampleStrategy[];
   busy: boolean;
   error: string | null;
   onSubmit: (spec: TrialSpec) => void;
+  /** an example id to load once the list is known (deep link /?example=<id>) */
+  preselect?: string | null;
+  /** bump to open the claim fields (deep link /?claim=1, "put its claim on trial" prompts) */
+  openClaimSignal?: number;
 }) {
   const reduce = useReducedMotion();
+  // reel-style examples carry the post's claim: they get their own row with the claim as the hook
+  const feed = useMemo(() => examples.filter((e) => !!e.claim?.metric), [examples]);
+  const codeExamples = useMemo(() => examples.filter((e) => !e.claim?.metric), [examples]);
+  // first visit: the example list is still loading; both rows keep their height with placeholders
+  const loading = examples.length === 0;
   const [form, setForm] = useState<FormState>(loadForm);
   const [focused, setFocused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -111,6 +123,20 @@ export function LaunchRail({
   const gutterRef = useRef<HTMLPreElement>(null);
   const settingsRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  // what a post claimed about the pasted rules (not persisted with the form)
+  const [claim, setClaim] = useState<ClaimSpec | null>(null);
+  // null = unknown (older server or offline): never warn on a guess
+  const [pythonSandbox, setPythonSandbox] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    getHealth()
+      .then((h) => live && setPythonSandbox(typeof h.sandbox_available === "boolean" ? h.sandbox_available : null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -145,14 +171,20 @@ export function LaunchRail({
   const detected = useMemo(() => detectFormat(form.source), [form.source]);
   const warning = useMemo(() => scopeWarning(form.source), [form.source]);
   const effectiveFormat = form.format === "auto" ? detected : form.format;
+  const sandboxWarning =
+    effectiveFormat === "python" && pythonSandbox === false
+      ? "No Python sandbox on this server (Docker is not running), so a Python trial would be untrialable. Pine or plain English still work."
+      : null;
   const expanded = focused || form.source.length > 0;
   const lines = Math.max(1, form.source.split("\n").length);
   const tooLong = form.source.length > MAX_SOURCE_CHARS;
-  const canSubmit = !busy && form.source.trim().length > 0 && !tooLong;
+  const claimSend = claimToSend(claim);
+  const canSubmit = !busy && form.source.trim().length > 0 && !tooLong && claimSend !== "invalid";
 
   function loadExample(ex: ExampleStrategy) {
     setActiveExample(ex.id);
     setHint(ex.hint ?? null);
+    setClaim(ex.claim ?? null);
     setForm((f) => ({
       ...f,
       source: ex.source,
@@ -171,6 +203,17 @@ export function LaunchRail({
     });
   }
 
+  // a deep link names an example: load it once, as if its chip had been clicked
+  const preselected = useRef<string | null>(null);
+  useEffect(() => {
+    if (!preselect || preselected.current === preselect) return;
+    const ex = examples.find((e) => e.id === preselect);
+    if (!ex) return;
+    preselected.current = preselect;
+    loadExample(ex);
+    // loadExample is a plain function of this render; the example list and id decide when to run
+  }, [preselect, examples]);
+
   function submit() {
     if (!canSubmit) return;
     onSubmit({
@@ -181,6 +224,7 @@ export function LaunchRail({
       fee_bps: Number(form.fee_bps),
       slippage_bps: Number(form.slippage_bps),
       public: form.public,
+      ...(claimSend ? { claim: claimSend } : {}), // canSubmit already excludes "invalid"
     });
   }
 
@@ -216,9 +260,33 @@ export function LaunchRail({
       transition={{ type: "spring", stiffness: 220, damping: 28 }}
       className={`launch ${expanded ? "expanded" : ""}`}
     >
-      <div className="launch-specimens">
-        {examples.length > 0 && <span className="micro launch-try">try</span>}
-        {examples.map((ex) => (
+      {/* both rows render from the first paint (one scrolling line, placeholders while loading):
+          the launcher keeps its height when the examples arrive, so nothing below it jumps */}
+      {(feed.length > 0 || loading) && (
+        <div className="launch-specimens launch-feed" role="group" aria-label="Claims from strategy posts" aria-busy={loading}>
+          <span className="micro launch-try">from the feed</span>
+          {loading && [86, 128, 124].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)}
+          {feed.map((ex) => (
+            <button
+              key={ex.id}
+              type="button"
+              className={`specimen feed-chip ${activeExample === ex.id ? "on" : ""}`}
+              aria-label={`${ex.title}: the post claimed ${exampleHook(ex)}`}
+              onClick={() => loadExample(ex)}
+              onMouseEnter={() => setHint(ex.hint ?? null)}
+              onMouseLeave={() => setHint(activeExample ? examples.find((e) => e.id === activeExample)?.hint ?? null : null)}
+              onFocus={() => setHint(ex.hint ?? null)}
+            >
+              <span className="feed-hook">{exampleHook(ex)}</span>
+              {ex.title}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="launch-specimens launch-try-row" aria-busy={loading}>
+        {(codeExamples.length > 0 || loading) && <span className="micro launch-try">try</span>}
+        {loading && [112, 118, 110, 116].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)}
+        {codeExamples.map((ex) => (
           <button
             key={ex.id}
             type="button"
@@ -303,6 +371,7 @@ export function LaunchRail({
           ) : (
             warning && <span className="launch-warn">{warning}</span>
           )}
+          {!tooLong && sandboxWarning && <span className="launch-warn">{sandboxWarning}</span>}
         </div>
         <div className="launch-actions">
           <button
@@ -355,6 +424,10 @@ export function LaunchRail({
           </button>
         </div>
       </div>
+
+      {(expanded || openClaimSignal > 0 || !!claim) && (
+        <ClaimInput value={claim} onChange={setClaim} openSignal={openClaimSignal} />
+      )}
 
       <AnimatePresence>
         {settingsOpen && (

@@ -12,6 +12,7 @@ import { SpeedRace } from "./SpeedRace";
 import { Disclosure } from "./Disclosure";
 import { Guard } from "./ErrorBoundary";
 import { BlindTest, EdgeProfile, EquityChart, FindingsPanel } from "./V2Panels";
+import { ClaimPanel, KillersPanel, filedClaim, useClaimCheck } from "./ClaimPanels";
 import { VerdictHero } from "./VerdictHero";
 import { VitalStrip } from "./VitalStrip";
 
@@ -47,6 +48,15 @@ export function ResultView({
   const canLive = !isDemo && hasStrategy;
   const nulls = v2 ? report.random_null?.sharpes ?? null : null;
   const ledger = report.ledger;
+  // one claim check per report view: the hero strip and the claim panel share it
+  const cc = useClaimCheck(report, trialId, isDemo);
+  // filed with a post's claim: answer it first; otherwise a compact panel lower down
+  const claimLeads = !!filedClaim(report);
+  const claimPanel = (
+    <Guard label="claim on trial">
+      <ClaimPanel report={report} demo={isDemo} cc={cc} variant={claimLeads ? "lead" : "compact"} />
+    </Guard>
+  );
   // the print header's timestamp is taken at the moment of printing, not when the page opened
   const [printedAt, setPrintedAt] = useState(() => new Date());
   useEffect(() => {
@@ -74,6 +84,7 @@ export function ResultView({
           onReplay={onReplay}
           source={source}
           onOpenEvidence={onOpenEvidence}
+          claimCheck={cc}
         />
       </Guard>
 
@@ -106,6 +117,8 @@ export function ResultView({
         </p>
       )}
 
+      {claimLeads && claimPanel}
+
       {v2 && (report.findings?.length ?? 0) > 0 && (
         <section className="result-sec" id="findings">
           <div className="sec-head">
@@ -118,8 +131,14 @@ export function ResultView({
         </section>
       )}
 
+      {(report.derived?.killers?.length ?? 0) > 0 && (
+        <Guard label="six ways a backtest lies">
+          <KillersPanel killers={report.derived!.killers!} onOpenEvidence={onOpenEvidence} />
+        </Guard>
+      )}
+
       {hasHist && report.placebo && (
-        <section className="result-sec">
+        <section className="result-sec" id="lookalikes">
           <div className="sec-head">
             <h2 className="micro">{v2 ? "two control arms" : "placebo group"}</h2>
             <span className="micro">
@@ -175,6 +194,8 @@ export function ResultView({
           </Guard>
         </section>
       )}
+
+      {!claimLeads && claimPanel}
 
       {canDoctor && (
         <section className="result-sec" id="doctor">

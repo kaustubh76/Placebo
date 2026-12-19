@@ -1,0 +1,3 @@
+Go long when the MACD line (12, 26, 9) crosses above its signal line while the close is above the 200-period EMA.
+
+Exit when the MACD line crosses back below its signal line.

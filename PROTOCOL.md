@@ -200,6 +200,53 @@ Every trial also gets exactly one diagnosis, chosen in this order. All failed ga
   drawdown. Sizing = the largest fraction of capital (binary search, 0–1) whose 1-in-20 drawdown under
   *edge holds* stays within the user's limit. Computed from backtested returns. Not a recommendation.
 
+## Claim on trial (descriptive, added 2026-12-19; never decides the verdict)
+
+Added after the strategy library and the corpus were run, to put claims from trading posts next to a
+trial's evidence. **No gate, threshold, diagnosis or verdict changed.** Nothing below is read by
+`decide_v2`, the findings, the Strategy Doctor or the case summary, and every stored verdict stands.
+
+- **Read-time evidence** (`GET /api/trials/{id}` → `derived`, from the stored report and source only):
+  - *Honest N.* `DSR(N)` re-evaluates the stored deflated Sharpe (same T, skew, kurtosis, candidate
+    Sharpe and look-alike Sharpe variance) for other N. It reproduces the stored DSR at the stored N.
+    **Break-even tries** = the largest N with `DSR(N) ≥ 0.95` (DSR falls as N grows; bisection on log N).
+    It is marked *not judged* when E6 fails: with fewer than 30 look-alikes the variance is too thin to
+    say. A declared number of hidden tries is a **what-if** (`N + declared`) and never enters E2.
+  - *Source flags (Pine).* Static, advisory, consistent with "static warnings never decide" below:
+    - look-ahead: `request.security` with `lookahead_on` and no `[1]` offset (with the offset it is info);
+    - `process_orders_on_close=true`, i.e. same-close fills;
+    - `calc_on_every_tick` and `calc_on_order_fills`;
+    - `varip` and live-bar branches;
+    - `strategy()` without `commission_value` or `slippage` (TradingView's default for both is 0);
+    - pyramiding, leverage above 100% of equity;
+    - `strategy.exit` stops/targets (TradingView checks these intrabar) and limit/stop entries;
+    - late-confirming pivots.
+  - *Transplant.* Markets (NIFTY, S&P/ES, NASDAQ, gold, forex, stocks, ...), other crypto and other
+    timeframes mentioned in the source (English/Pine; Python for markets only) or in the claim, compared
+    with the market the trial ran on. The trial is unchanged; the report labels it.
+  - *Six backtest killers.* Look-ahead, survivorship (always "not covered": BTC/ETH/SOL are survivors),
+    overfitting, data snooping, costs and regime change, each stated from the report's own numbers.
+  - *Evidence fingerprint.* SHA-256 of the source hash, inputs (excluding the claim), seed, protocol,
+    data window, split, translated strategy, manifest, look-alike Sharpes, null settings, key
+    statistics and the verdict. It is not a reproducibility promise: the AI look-alikes are sampled.
+- **Claim check** (`POST /api/trials/{id}/claim`, never written to the report). It re-runs the stored
+  strategy on the trial's exact bars; the costed step must equal the stored total return (1e-9),
+  otherwise it answers `data_changed`. Steps, over the whole trial window:
+  1. **post-style**: the signal bar's close as the fill, zero costs (`backtest_same_close`; not tradable);
+  2. next-open fills, zero costs;
+  3. the trial's fees and slippage (= the stored candidate);
+  4. **live intrabar stops** (long-only; price leaves alone or under a top-level `any`):
+     - every level comes from the entry fill and bars before the current one;
+     - a stop triggers on the bar's low and a target on its high;
+     - a fill is at the level, or at the open if the bar gaps through it;
+     - a bar touching both counts as the stop;
+     - all close-based rules still apply.
+
+  Benchmarks over the same window: buy and hold (no costs), and 256 random-timing paths matched to the
+  whole window's trade count and mean holding period, with the same costs, seed stream `[seed, 7, 1]`.
+  These whole-window numbers are descriptive; E1 and E3 keep their in-sample and holdout definitions.
+  The post's claimed number is shown next to the same metric at each step.
+
 ## Definitions and thresholds
 
 ### Sharpe ratios

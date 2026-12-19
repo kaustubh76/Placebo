@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { getExamples, getHealth, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
+import { exampleHook } from "../components/ClaimPanels";
 import { DocketTicker } from "../components/DocketTicker";
 import { LaunchRail } from "../components/LaunchRail";
 import { Reveal } from "../components/motion/Motion";
 import { DEMO_KINDS, type DemoKind } from "../demo";
 import { Link, navigate, useRoute } from "../router";
-import type { ExampleStrategy } from "../types";
+import type { ClaimSpec, ExampleStrategy } from "../types";
 import { ACTIVE_KEY, useTrialRunner } from "../useTrialRunner";
 
 const DEMO_SET = new Set(DEMO_KINDS.map((d) => d.kind));
@@ -23,6 +24,10 @@ export function TrialPage() {
   const [examples, setExamples] = useState<ExampleStrategy[]>(knownExamples);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastSource, setLastSource] = useState("");
+  const [lastClaim, setLastClaim] = useState<ClaimSpec | null>(null);
+  // deep links: /?example=<id> loads a strategy (and its claim); /?claim=1 opens the claim fields
+  const [preselect] = useState<string | null>(() => query.get("example"));
+  const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
   const [translationOff, setTranslationOff] = useState(false);
   const booted = useRef(false);
 
@@ -39,6 +44,24 @@ export function TrialPage() {
   // recorded run of each Python / English example instead.
   const liveExamples = examples.filter((e) => !e.recorded_trial_id);
   const recorded = examples.filter((e) => e.recorded_trial_id);
+  // a recorded run filed with a post's claim: what a hosted copy offers instead of pasting reel rules
+  const recordedClaim = recorded.find((e) => e.claim?.metric);
+  const openRecorded = (id: string) => {
+    scrollTop();
+    void replay(id);
+  };
+
+  // /?example=<id> naming an example this server only has as a recorded run: open that run
+  const openedRecorded = useRef(false);
+  useEffect(() => {
+    if (openedRecorded.current || !preselect) return;
+    const rec = recorded.find((e) => e.id === preselect);
+    if (rec?.recorded_trial_id) {
+      openedRecorded.current = true;
+      openRecorded(rec.recorded_trial_id);
+    }
+    // recorded changes only when the example list arrives
+  }, [preselect, recorded.length]);
 
   useEffect(() => {
     if (booted.current) return;
@@ -75,6 +98,7 @@ export function TrialPage() {
     <Chamber
       runner={runner}
       source={lastSource}
+      claim={lastClaim}
       onNew={backToIdle}
       onExitDemo={backToIdle}
       onReplay={(id) => {
@@ -114,8 +138,11 @@ export function TrialPage() {
                 examples={liveExamples}
                 busy={run.status === "submitting"}
                 error={run.status === "idle" ? run.error : null}
+                preselect={preselect}
+                openClaimSignal={claimSignal}
                 onSubmit={(spec) => {
                   setLastSource(spec.source);
+                  setLastClaim(spec.claim ?? null);
                   scrollTop();
                   navigate("/", { replace: true, keepScroll: true });
                   // an unedited strategy-language example keeps its registered look-alike choices
@@ -139,11 +166,9 @@ export function TrialPage() {
                         type="button"
                         className="demo-link"
                         title={ex.description}
-                        onClick={() => {
-                          scrollTop();
-                          void replay(ex.recorded_trial_id as string);
-                        }}
+                        onClick={() => openRecorded(ex.recorded_trial_id as string)}
                       >
+                        {exampleHook(ex) ? `${exampleHook(ex)} · ` : ""}
                         {ex.title}
                       </button>
                     ))}
@@ -151,7 +176,25 @@ export function TrialPage() {
                 )}
               </div>
             )}
-            <p className="lib-cta micro">
+            {/* without translation a pasted reel (Pine / English) would be refused: offer a recorded one */}
+            {!translationOff ? (
+              <p className="lib-cta micro">
+                saw a backtest in a post?{" "}
+                <button type="button" className="text-btn" onClick={() => setClaimSignal((n) => n + 1)}>
+                  paste its rules and put the claim on trial →
+                </button>
+              </p>
+            ) : (
+              recordedClaim?.recorded_trial_id && (
+                <p className="lib-cta micro">
+                  saw a backtest in a post?{" "}
+                  <button type="button" className="text-btn" onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}>
+                    see one put on trial →
+                  </button>
+                </p>
+              )
+            )}
+            <p className="lib-cta micro lib-cta-2">
               no strategy at hand?{" "}
               <Link to="/library" className="text-btn">
                 start from a pre-registered classic strategy →

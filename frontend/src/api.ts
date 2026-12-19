@@ -1,4 +1,6 @@
 import type {
+  ClaimCheck,
+  ClaimSpec,
   DosageResult,
   ExampleStrategy,
   ForwardBoard,
@@ -95,8 +97,20 @@ export function createTrial(spec: TrialSpec): Promise<{ trial_id: string }> {
   });
 }
 
-export function getTrial(id: string): Promise<TrialDetail> {
-  return request(`/api/trials/${encodeURIComponent(id)}`);
+export async function getTrial(id: string): Promise<TrialDetail> {
+  const detail = await request<TrialDetail>(`/api/trials/${encodeURIComponent(id)}`);
+  // read-time evidence travels with the report, so every report view can show it
+  if (detail.report && detail.derived) detail.report.derived = detail.derived;
+  return detail;
+}
+
+/** Claim on trial: decomposition, benchmarks, claimed vs measured, hidden-tries what-if. */
+export function claimCheck(id: string, claim: ClaimSpec): Promise<ClaimCheck> {
+  return request(`/api/trials/${encodeURIComponent(id)}/claim`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(claim),
+  });
 }
 
 export async function listTrials(limit = 40): Promise<TrialListItem[]> {
@@ -106,7 +120,8 @@ export async function listTrials(limit = 40): Promise<TrialListItem[]> {
 
 // The launcher's examples are kept for the session and remembered between visits, so the "try" row is
 // drawn on the first paint instead of arriving a moment later and pushing the editor down.
-const EXAMPLES_STORE = "placebo.examples.v1";
+// v2: reel-style examples carry a claim; a v1 cache would drop it
+const EXAMPLES_STORE = "placebo.examples.v2";
 let examplesCache: ExampleStrategy[] | null = null;
 let examplesPending: Promise<ExampleStrategy[]> | null = null;
 

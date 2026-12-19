@@ -263,6 +263,9 @@ async def execute_trial(
                    "parent_trial_id": lin.get("parent_trial_id"),
                    "tries_before": tries_before, "holdout_looks_before": looks_before},
     }
+    if spec.get("claim"):
+        # what a post claimed: stored for the report page's claim check, never read by any phase
+        report["input"]["claim"] = dict(spec["claim"])
     timings: dict[str, dict] = {}
 
     async def phase(name: str, fn):

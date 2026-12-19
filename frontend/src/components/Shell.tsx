@@ -64,8 +64,12 @@ export function Shell() {
         {demo && <span className="demo-pill">demo</span>}
         <Link
           to="/system"
-          className={`strip-status ${offline ? "off" : ""}`}
-          title="System instruments"
+          className={`strip-status ${offline ? "off" : health?.sandbox_available === false ? "warn" : ""}`}
+          title={
+            !offline && health?.sandbox_available === false
+              ? `System instruments: no Python sandbox (${health.sandbox_reason ?? "unavailable"})`
+              : "System instruments"
+          }
         >
           <span className="strip-dot" />
           <span>

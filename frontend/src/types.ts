@@ -16,6 +16,8 @@ export interface TrialSpec {
   public: boolean;
   parent_trial_id?: string | null;
   manifest?: Record<string, unknown> | null;
+  /** what a post claimed about the strategy (descriptive: never changes the verdict) */
+  claim?: ClaimSpec | null;
 }
 
 /** Protocol v2 gate (E1–E6; E6 since v2.1). */
@@ -219,6 +221,8 @@ export interface StaticFinding {
 
 export interface SafetyReport {
   pass: boolean;
+  /** strategy-language submission: causal by construction, no time-travel test needed */
+  by_construction?: boolean;
   note?: string;
   error?: string | null;
   first_diff?: {
@@ -400,6 +404,7 @@ export interface TrialReport {
     fee_bps?: number;
     slippage_bps?: number;
     source_chars?: number;
+    claim?: ClaimSpec;
   };
   seed?: number;
   thresholds?: Thresholds;
@@ -434,6 +439,8 @@ export interface TrialReport {
   curves?: CurvesReport;
   ledger?: LedgerInfo;
   explanation_check?: { used: string; reason?: string; numbers_checked?: boolean; ungrounded?: number[] };
+  /** read-time evidence from GET /api/trials/{id} (attached by api.getTrial; never stored) */
+  derived?: ReportDerived | null;
   verdict_v2?: { code: VerdictCode; label: string; diagnosis_code?: string | null; diagnosis_title?: string | null; protocol?: number } | null;
 }
 
@@ -652,6 +659,7 @@ export interface TrialDetail {
     trials: Array<{ id: string; parent_id: string | null; created_at: string; verdict: string | null; status: string }>;
   } | null;
   report: TrialReport | null;
+  derived?: ReportDerived | null;
 }
 
 export interface TrialListItem {
@@ -683,6 +691,8 @@ export interface ExampleStrategy {
   manifest?: Record<string, unknown>;
   /** a server that cannot translate opens this recorded run instead of starting a new trial */
   recorded_trial_id?: string;
+  /** reel-style examples carry the post's claim so the form can prefill it */
+  claim?: ClaimSpec;
 }
 
 export interface ScoreboardItem {
@@ -724,6 +734,9 @@ export interface HealthData {
   claude_model: string;
   sandbox_mode: string;
   docker_reason: string;
+  /** false where neither Docker nor macOS seatbelt can run user Python (older servers omit it) */
+  sandbox_available?: boolean;
+  sandbox_reason?: string;
   router: {
     requests: number;
     served_ultra: number;
@@ -830,4 +843,131 @@ export interface LibraryData {
     treatments_started_at?: string | null;
     treatments_finished_at?: string | null;
   };
+}
+
+// ----------------------------------------------------------------------------- claim on trial
+export type ClaimMetric = "total_return_pct" | "monthly_return_pct" | "win_rate_pct" | "profit_factor" | "sharpe";
+
+export interface ClaimSpec {
+  metric?: ClaimMetric | null;
+  value?: number | null;
+  note?: string | null;
+  declared_tries?: number | null;
+}
+
+export interface SourceFlag {
+  rule: string;
+  severity: "warning" | "info";
+  title: string;
+  consequence: string;
+  line: number | null;
+  token: string;
+}
+
+export interface TransplantInfo {
+  transplanted: boolean;
+  mentioned: { kind: "market" | "asset" | "timeframe"; label: string; token: string; where: "source" | "claim"; line: number | null }[];
+  trialled_on: string;
+}
+
+export interface HonestN {
+  n_in_dsr: number;
+  lineage_tries: number;
+  n_lookalikes: number | null;
+  dsr: number | null;
+  threshold: number;
+  consistent: boolean;
+  breakeven_n: number | "unbounded" | null;
+  extra_tries_absorbed: number | null;
+  passes_now: boolean;
+  reliable: boolean;
+  note: string | null;
+  curve: { n: number; dsr: number | null }[];
+  what_if?: { declared_tries: number; n: number; dsr: number | null; e2_would_pass: boolean };
+}
+
+export type KillerStatus = "checked" | "flagged" | "partial" | "not covered";
+
+export interface Killer {
+  id: "lookahead" | "survivorship" | "overfitting" | "snooping" | "costs" | "regime";
+  name: string;
+  status: KillerStatus;
+  detail: string;
+  anchor: string | null;
+}
+
+export interface ReportDerived {
+  version: number;
+  error?: string;
+  honest_n?: HonestN | null;
+  source_flags?: SourceFlag[];
+  transplant?: TransplantInfo;
+  killers?: Killer[];
+  fingerprint?: { sha256: string; short: string; covers: string[]; note: string };
+}
+
+export interface ClaimStepMetrics {
+  total_return_pct: number | null;
+  cagr_pct: number | null;
+  monthly_return_pct: number | null;
+  max_drawdown_pct: number | null;
+  trades: number;
+  win_rate_pct: number | null;
+  profit_factor: number | null;
+  sharpe: number | null;
+  exposure_pct?: number | null;
+}
+
+export interface ClaimStep extends ClaimStepMetrics {
+  id: "post_style" | "next_open" | "net" | "intrabar";
+  label: string;
+  detail: string;
+}
+
+export interface ClaimCheck {
+  available: boolean;
+  reason?: string;
+  detail?: string;
+  fill_timing_note?: string;
+  window?: { start: string; end: string; bars: number; years: number; asset: string; timeframe: string };
+  steps?: ClaimStep[];
+  benchmarks?: {
+    buy_hold: ClaimStepMetrics & { label: string };
+    random_timing: {
+      n: number;
+      trade_count_matched: number;
+      avg_hold_matched: number | null;
+      median_total_return_pct?: number | null;
+      p95_total_return_pct?: number | null;
+      median_sharpe?: number | null;
+      strategy_beats_share?: number | null;
+      note?: string;
+    };
+  };
+  exit_semantics?: {
+    applicable: boolean;
+    reason: string | null;
+    intrabar_exits?: number;
+    trades_close?: number;
+    trades_intrabar?: number;
+    total_return_close_pct?: number | null;
+    total_return_intrabar_pct?: number | null;
+    sharpe_close?: number | null;
+    sharpe_intrabar?: number | null;
+    first_difference?: { entry_time: string; close_exit_time: string; intrabar_exit_time: string; intrabar_exit_price: number | null } | null;
+    rules?: string;
+  };
+  consistency?: { stored_total_return: number | null; recomputed_total_return: number | null; ok: boolean };
+  claim?: {
+    metric: ClaimMetric;
+    label: string;
+    unit: string;
+    claimed: number;
+    measured: Partial<Record<ClaimStep["id"], number | null>>;
+    gap_vs_net: number | null;
+    note: string | null;
+  } | null;
+  transplant?: TransplantInfo;
+  honest_n?: HonestN | null;
+  disclaimer?: string;
 }

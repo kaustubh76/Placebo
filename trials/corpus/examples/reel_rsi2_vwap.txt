@@ -1,0 +1,1 @@
+Mean reversion with next-open orders. Buy when the 2-period RSI is oversold, but only while the close is above its 50-day EMA and below its 10-day rolling VWAP (volume-weighted average price). Sell when the 2-period RSI is no longer oversold.

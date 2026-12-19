@@ -4,6 +4,8 @@ import { motion, useReducedMotion } from "motion/react";
 import { VERDICT_META, copyText, fmtInt, fmtMs, verdictColor, verdictShort } from "../format";
 import { toast, useTypewriter } from "../hooks";
 import { assumptionsOf } from "../flow";
+import { ClaimStrip, TrustChips, type ClaimCheckState } from "./ClaimPanels";
+import { cardBlob, postCaption, shareModel } from "./ShareCard";
 import { EASE_OUT } from "../motion";
 import { tidyProse, tokenizeProse } from "../prose";
 import type { TrialReport } from "../types";
@@ -56,6 +58,8 @@ function caseFile(report: TrialReport, v2: boolean): [string, string][] {
     report.random_null?.n ? `${fmtInt(report.random_null.n)} random-timing` : null,
   ].filter(Boolean);
   if (controls.length) rows.push(["controls", controls.join(" · ")]);
+  const fp = report.derived?.fingerprint;
+  if (fp) rows.push(["evidence", `sha256 ${fp.short}`]);
   return rows;
 }
 
@@ -67,6 +71,7 @@ export function VerdictHero({
   onReplay,
   source,
   onOpenEvidence,
+  claimCheck,
 }: {
   report: TrialReport;
   trialId: string;
@@ -77,6 +82,8 @@ export function VerdictHero({
   /** The strategy source, when this page has it (a run started in this tab). */
   source?: string;
   onOpenEvidence?: (key: string) => void;
+  /** the report view's shared claim check (hero strip, share card and caption) */
+  claimCheck?: ClaimCheckState;
 }) {
   const [skip, setSkip] = useState(false);
   const reduce = useReducedMotion();
@@ -115,19 +122,45 @@ export function VerdictHero({
   const diag = report.diagnosis ?? v?.diagnosis ?? null;
   const v2 = !!v?.gates;
   const caseRows = useMemo(() => caseFile(report, v2), [report, v2]);
-  const verdictLine = diag && v2
-    ? `${short} — ${diag.title}. ${diag.headline}`
-    : st
-      ? `${short} — ${st.placebo_rank} of ${st.of} against placebo`
-      : short;
 
   async function shareLink() {
     const ok = await copyText(`${window.location.origin}/trial/${trialId}`);
     toast(ok ? "permalink copied" : "copy failed");
   }
-  async function copyVerdict() {
-    const ok = await copyText(verdictLine);
-    toast(ok ? "verdict line copied" : "copy failed");
+  const model = () => shareModel(report, trialId, claimCheck?.res ?? null, isDemo);
+  async function copyPost() {
+    const ok = await copyText(postCaption(model()));
+    toast(ok ? "post copied: claim, verdict, link and disclaimer" : "copy failed");
+  }
+  async function downloadCard() {
+    try {
+      const blob = await cardBlob(model());
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `placebo-${trialId}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("card downloaded · 1080×1350, ready for a post or story");
+    } catch {
+      toast("could not draw the card");
+    }
+  }
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  async function nativeShare() {
+    const m = model();
+    const text = postCaption(m);
+    try {
+      const blob = await cardBlob(m).catch(() => null);
+      const file = blob ? new File([blob], `placebo-${trialId}.png`, { type: "image/png" }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text });
+      else await navigator.share({ text, url: m.url });
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") {
+        const ok = await copyText(text);
+        toast(ok ? "sharing unavailable here: post copied instead" : "share failed");
+      }
+    }
   }
   function downloadJson() {
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
@@ -162,12 +195,28 @@ export function VerdictHero({
               <i />
             </>
           )}
-          <button type="button" className="text-btn" onClick={shareLink}>
-            permalink
+          {canShare && (
+            <>
+              <button type="button" className="text-btn share-native" onClick={nativeShare}>
+                share
+              </button>
+              <i />
+            </>
+          )}
+          {!isDemo && (
+            <>
+              <button type="button" className="text-btn" onClick={shareLink}>
+                permalink
+              </button>
+              <i />
+            </>
+          )}
+          <button type="button" className="text-btn" onClick={copyPost} title="Copy a ready post: the claim, the verdict, the link and the disclaimer">
+            copy post
           </button>
           <i />
-          <button type="button" className="text-btn" onClick={copyVerdict}>
-            verdict line
+          <button type="button" className="text-btn" onClick={downloadCard} title="Download a 1080×1350 card for a post or story">
+            card ↓
           </button>
           <i />
           <button type="button" className="text-btn" onClick={downloadJson}>
@@ -177,14 +226,6 @@ export function VerdictHero({
           <button type="button" className="text-btn" onClick={() => window.print()} title="Print the dossier, or save it as a PDF">
             save pdf
           </button>
-          {!isDemo && (
-            <>
-              <i />
-              <a className="text-btn" href={`/api/trials/${trialId}/preview.svg`} target="_blank" rel="noreferrer">
-                share image ↗
-              </a>
-            </>
-          )}
         </div>
       </div>
 
@@ -247,6 +288,7 @@ export function VerdictHero({
               <p className="hero-diag-line">{diag.headline}</p>
             </motion.div>
           )}
+          {claimCheck && <ClaimStrip report={report} res={claimCheck.res} busy={claimCheck.busy} />}
           <p className="hero-expl" aria-label={prose}>
             {shown !== prose && (
               <span className="hero-expl-ghost" aria-hidden="true">
@@ -255,6 +297,7 @@ export function VerdictHero({
             )}
             <span className="hero-expl-typed">{renderProse(tokens)}</span>
           </p>
+          <TrustChips report={report} />
           {st ? (
             <>
             <div className="hero-rank">

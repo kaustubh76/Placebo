@@ -70,7 +70,7 @@ def gate_diagnosis(code: str, reason: str | None = None) -> dict:
 
 
 def evaluate_gates(m: dict) -> list[dict]:
-    """Protocol v2 gates E1-E5 from a metrics dict (see PROTOCOL.md)."""
+    """Protocol v2.1 gates E1-E6 from a metrics dict (see PROTOCOL.md)."""
     ho_ok_n = (m.get("holdout_trades") or 0) >= config.TH_MIN_HOLDOUT_TRADES
     ho_pct = m.get("holdout_random_pct") if ho_ok_n else None
     fam = m.get("family_skill")

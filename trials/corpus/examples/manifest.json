@@ -38,5 +38,51 @@
     "description": "TradingView-style Pine Script v5 crossover strategy.",
     "hint": "Pine is translated, not executed: the verdict carries the fidelity flag.",
     "file": "sma_cross.pine"
+  },
+  {
+    "id": "reel-ema-9-21",
+    "title": "9/21 EMA crossover",
+    "format": "pine",
+    "asset": "BTCUSDT",
+    "timeframe": "1h",
+    "description": "A strategy reel's AI-written Pine Script: closes as fills, no costs in the script.",
+    "hint": "Reel claim: +44.54% on NIFTY 15m. PLACEBO flags the same-close fills and zero costs, labels the transplant, and puts the rules on trial on BTC 1h.",
+    "file": "reel_ema_9_21.pine",
+    "claim": {
+      "metric": "total_return_pct",
+      "value": 44.54,
+      "note": "a reel: NIFTY 15m backtest, 392 trades, 33.67% win rate"
+    }
+  },
+  {
+    "id": "reel-macd-200ema",
+    "title": "MACD + 200 EMA, best of 4",
+    "format": "english",
+    "asset": "BTCUSDT",
+    "timeframe": "4h",
+    "description": "The one winner when a reel backtested four popular strategies with costs.",
+    "hint": "Reel claim: profit factor about 1.13, the best of 4 strategies tried. The 4 tries go into the hidden-tries what-if.",
+    "file": "reel_macd_200ema.txt",
+    "claim": {
+      "metric": "profit_factor",
+      "value": 1.13,
+      "note": "a reel: best of 4 popular strategies, backtested 2021-2026 with costs",
+      "declared_tries": 4
+    }
+  },
+  {
+    "id": "reel-rsi2-vwap",
+    "title": "RSI(2) + VWAP mean reversion",
+    "format": "english",
+    "asset": "BTCUSDT",
+    "timeframe": "1d",
+    "description": "Short-term mean reversion with a trend filter and a rolling VWAP, next-open orders.",
+    "hint": "Reel claim: profit factor 3.02 after costs on ES futures daily. The reel gave no RSI thresholds, so Claude's assumptions are listed on the report.",
+    "file": "reel_rsi2_vwap.txt",
+    "claim": {
+      "metric": "profit_factor",
+      "value": 3.02,
+      "note": "a reel: ES futures daily, about 30 years, 359 trades, PF 3.18 before costs"
+    }
   }
 ]

@@ -14,6 +14,7 @@ import {
   SafetyPanel,
   TranslationPanel,
 } from "./ReportPanels";
+import { FingerprintBody, SourceFlagList } from "./ClaimPanels";
 
 type Tone = "good" | "bad" | "warn" | "dim";
 
@@ -45,11 +46,26 @@ export function Evidence({
         title: "Safety",
         tone: s.pass ? "good" : s.error && !s.first_diff ? "warn" : "bad",
         summary: s.pass
-          ? "passed — 8/8 checkpoints identical"
+          ? s.by_construction
+            ? "passed — strategy language, causal by construction"
+            : s.dynamic?.checkpoints?.length
+              ? `passed — ${s.dynamic.checkpoints.length}/${s.dynamic.checkpoints.length} checkpoints identical`
+              : "no executable original — the causal translation is what was tested"
           : s.error && !s.first_diff
             ? `could not run — ${s.error}`
             : `failed${s.first_diff?.rule ? ` — ${s.first_diff.rule}` : ""}`,
         body: <SafetyPanel report={report} />,
+      });
+    }
+    const flags = report.derived?.source_flags ?? [];
+    if (flags.length) {
+      const warn = flags.filter((x) => x.severity === "warning").length;
+      out.push({
+        key: "flags",
+        title: "What the original assumed",
+        tone: warn ? "warn" : "dim",
+        summary: `${flags.length} pine setting${flags.length === 1 ? "" : "s"} read from the source${warn ? ` · ${warn} that flatter its tradingview backtest` : ""} · advisory, never the verdict`,
+        body: <SourceFlagList flags={flags} />,
       });
     }
     const f = report.fidelity;
@@ -110,6 +126,13 @@ export function Evidence({
         body: <RunLogTable report={report} />,
       });
     }
+    out.push({
+      key: "fingerprint",
+      title: "Evidence fingerprint",
+      tone: "dim",
+      summary: report.derived?.fingerprint ? `sha256 ${report.derived.fingerprint.short}… · what this verdict was computed from` : "not available",
+      body: <FingerprintBody report={report} />,
+    });
     out.push({
       key: "raw",
       title: "Raw report",

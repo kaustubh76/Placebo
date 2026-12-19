@@ -1,0 +1,478 @@
+/* Claim on trial, six backtest killers, source flags, share, sandbox honesty.
+   Kept apart from styles.css so concurrent edits there never conflict. Uses only the system's
+   tokens and tones: text good #4ad295 / warning #f0b64a (.good / .warn-txt), breakpoints 860/640,
+   the global focus ring (no overrides here), findings rows (.fd) for every list. */
+
+/* ---- sandbox availability (health) ---- */
+.strip-status.warn .strip-dot {
+  background: #f0b64a;
+  box-shadow: 0 0 8px rgba(240, 182, 74, 0.7);
+}
+.inst-warn {
+  color: #f0b64a;
+  white-space: normal;
+}
+
+/* ---- trust chips (verdict hero) ---- */
+.tc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.tc-chip {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.tc-chip.warn {
+  color: #f0b64a;
+  border-color: rgba(240, 182, 74, 0.35);
+}
+.tc-chip.good {
+  color: #4ad295;
+  border-color: rgba(74, 210, 149, 0.35);
+}
+
+/* ---- claim strip (verdict hero): the post's number -> the same rules, measured ---- */
+.cs-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 18px;
+  row-gap: 10px;
+  margin: 18px 0 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.cs-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cs-cell b {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.cs-measured b {
+  color: var(--vcolor, var(--text));
+}
+.cs-sub {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cs-arrow {
+  color: var(--faint);
+  font-size: 22px;
+}
+.cs-foot {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---- claim on trial ---- */
+.cl-sec.lead {
+  scroll-margin-top: 80px;
+}
+.cl-lead {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 14px;
+  max-width: 78ch;
+}
+.cl-lead b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cl-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin: 10px 0 0;
+  max-width: 82ch;
+}
+.cl-demo {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  margin: 0 0 14px;
+}
+.cl-window,
+.cl-wait {
+  margin: 0 0 8px;
+}
+.cl-error {
+  font-size: 13px;
+  margin: 8px 0 14px;
+}
+.cl-transplant {
+  border: 1px solid rgba(240, 182, 74, 0.3);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+}
+.cl-transplant .micro {
+  color: #f0b64a;
+}
+.cl-transplant p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.cl-transplant code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* bar table: label · bar · numbers (the numbers are the chart's table view) */
+.cl-tbl th[scope="row"] {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  min-width: 210px;
+  max-width: 280px;
+  white-space: normal;
+  border-bottom: 1px solid var(--line-soft);
+  padding: 8px 12px 8px 0;
+  vertical-align: top;
+}
+.cl-step {
+  display: block;
+  color: var(--text);
+}
+.cl-detail {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.cl-barcol {
+  width: 30%;
+  min-width: 160px;
+}
+.cl-track {
+  position: relative;
+  height: 14px;
+  margin-top: 3px;
+}
+.cl-zero {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--line);
+}
+.cl-bar {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: var(--blue);
+}
+.cl-bar.pos {
+  border-radius: 0 4px 4px 0;
+}
+.cl-bar.neg {
+  border-radius: 4px 0 0 4px;
+}
+.cl-ctx .cl-bar {
+  background: var(--muted);
+  opacity: 0.55;
+}
+.cl-ctx-first th,
+.cl-ctx-first td {
+  border-top: 1px solid var(--line);
+}
+.cl-tbl .hl {
+  color: var(--text);
+  font-weight: 600;
+}
+.cl-tbl tbody tr:hover th,
+.cl-tbl tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.cl-block {
+  margin-top: 26px;
+}
+.cl-disc {
+  margin-top: 20px;
+}
+.cl-h3 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+.cl-whatif {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cl-whatif label,
+.cl-fields label,
+.ci-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cl-whatif input,
+.cl-fields input,
+.cl-fields select,
+.ci-fields input,
+.ci-fields select {
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  padding: 7px 10px;
+  min-width: 120px;
+}
+.cl-whatif-out {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.cl-form {
+  padding-top: 6px;
+}
+.cl-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.cl-fields .cl-wide {
+  flex: 1 1 260px;
+}
+.cl-fields .cl-wide input {
+  width: 100%;
+}
+.cl-go {
+  background: var(--blue);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cl-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cl-warn {
+  margin-top: 6px;
+}
+.cl-cta {
+  margin: 24px 0 0;
+}
+.cl-cta .text-btn {
+  color: var(--blue-2);
+}
+
+/* ---- source flags and fingerprint (findings rows) ---- */
+.sf-list {
+  margin-top: 6px;
+}
+.sf-token {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin: 2px 0 6px;
+  overflow-wrap: anywhere;
+}
+.fp-hash {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.fp-body p {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+/* ---- six ways a backtest lies: findings rows in two columns ---- */
+.kl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+}
+.kl-grid > .fd:nth-child(2) {
+  border-top: 0;
+}
+.kl-go {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+/* ---- launch rail: claims from the feed + claim input ---- */
+.launch-feed {
+  margin-bottom: 6px;
+}
+.feed-chip {
+  color: var(--text-2);
+}
+.feed-hook {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: rgba(91, 141, 239, 0.14);
+  border: 1px solid rgba(91, 141, 239, 0.35);
+  border-radius: 99px;
+  padding: 2px 8px;
+}
+.ci {
+  margin-top: 8px;
+}
+.ci-toggle {
+  font-size: 12px;
+}
+.ci-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 8px;
+}
+.ci-fields input,
+.ci-fields select {
+  width: 120px;
+  min-width: 0;
+  font-size: 12.5px;
+  padding: 6px 9px;
+}
+.ci-fields .ci-wide {
+  flex: 1 1 220px;
+}
+.ci-fields .ci-wide input {
+  width: 100%;
+}
+.ci-help {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+}
+.lib-cta-2 {
+  margin-top: 6px;
+}
+
+/* ---- live stage: which claim is on trial ---- */
+.claim-line {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 860px) {
+  .kl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kl-grid > .fd:nth-child(2) {
+    border-top: 1px solid var(--line-soft);
+  }
+  .cs-cell b {
+    font-size: 26px;
+  }
+}
+@media (max-width: 640px) {
+  .cs-strip {
+    column-gap: 10px;
+    padding: 12px;
+  }
+  .cs-cell b {
+    font-size: 22px;
+  }
+  .cl-tbl th[scope="row"] {
+    min-width: 140px;
+  }
+  .cl-barcol {
+    min-width: 80px;
+  }
+  /* phones: step, bar, total, trades, sharpe, plus whichever column the post's claim is about */
+  .cl-tbl tr > :nth-child(4):not(.hl),
+  .cl-tbl tr > :nth-child(5):not(.hl),
+  .cl-tbl tr > :nth-child(7):not(.hl),
+  .cl-tbl tr > :nth-child(8):not(.hl) {
+    display: none;
+  }
+}
+
+@media print {
+  #claim,
+  #killers,
+  .cs-strip,
+  .cl-block,
+  .kl-grid > .fd {
+    break-inside: avoid;
+  }
+  .cl-form,
+  .cl-whatif,
+  .cl-cta,
+  .kl-go {
+    display: none;
+  }
+}
+
+/* ---- launch rail: rows keep one line and one height from the first paint ---- */
+.launch-feed,
+.launch-try-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-height: 27px;
+  align-items: center;
+}
+.launch-feed::-webkit-scrollbar,
+.launch-try-row::-webkit-scrollbar {
+  display: none;
+}
+.launch-feed > .specimen,
+.launch-try-row > .specimen,
+.launch-feed > .micro,
+.launch-try-row > .micro {
+  flex: none;
+}
+/* placeholder chip while /api/examples is on its way: same height as a specimen */
+.specimen-skel {
+  display: inline-block;
+  flex: none;
+  height: 27px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.045);
+}
