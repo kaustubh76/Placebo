@@ -29,9 +29,9 @@ def test_seatbelt_never_claimed_without_sandbox_exec(monkeypatch):
     monkeypatch.setattr(runner, "docker_available", lambda: (False, "docker binary not found"))
     if sys.platform != "darwin":
         assert seatbelt_available() is False
-        assert sandbox_mode() == "unavailable"
+        assert sandbox_mode() == "none"
     else:  # macOS: seatbelt only if the binary really exists
-        assert sandbox_mode() in ("seatbelt", "unavailable")
+        assert sandbox_mode() in ("seatbelt", "none")
 
 
 def test_python_batch_fails_gracefully_without_sandbox(monkeypatch):
@@ -40,7 +40,7 @@ def test_python_batch_fails_gracefully_without_sandbox(monkeypatch):
     with pytest.raises(SandboxError) as exc:
         run_python_batch("def generate_signals(df):\n    return [0] * len(df)\n", [_frame()])
     msg = str(exc.value)
-    assert "no Python sandbox" in msg
+    assert "no sandbox available" in msg
     assert "Docker" in msg
     assert "sandbox-exec" in msg  # explains what is missing, not a raw FileNotFoundError
 
@@ -53,9 +53,9 @@ def test_health_reports_sandbox_honestly(monkeypatch):
     monkeypatch.setattr(runner, "seatbelt_available", lambda: False)
     with TestClient(app) as c:
         j = c.get("/api/health").json()
-    assert j["sandbox_mode"] == "unavailable"
+    assert j["sandbox_mode"] == "none"
     assert j["sandbox_available"] is False
-    assert "no Python sandbox" in j["sandbox_reason"]
+    assert "no sandbox available" in j["sandbox_reason"]
 
 
 def test_stop_loss_is_close_only_not_intrabar():

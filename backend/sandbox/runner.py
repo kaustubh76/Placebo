@@ -5,7 +5,7 @@ Fallback: macOS sandbox-exec (seatbelt) profile denying network and writes outsi
 plus CPU limits and a wall-clock kill. AI output is never run here; only the user's pasted code.
 
 On platforms with neither Docker nor macOS seatbelt (e.g. Linux without Docker) the sandbox
-is *unavailable*: sandbox_mode() reports "unavailable" and run_python_batch raises SandboxError
+is *unavailable*: sandbox_mode() reports "none" and run_python_batch raises SandboxError
 with a clear message instead of failing with an uncaught FileNotFoundError. DSL trials do not
 need this sandbox; Python-strategy trials do.
 """
@@ -68,27 +68,25 @@ def docker_available() -> tuple[bool, str]:
 
 
 def seatbelt_available() -> bool:
-    """True only where macOS sandbox-exec actually exists (never on Linux)."""
+    """macOS sandbox-exec: the fallback when Docker is missing. Nowhere else (never on Linux)."""
     return sys.platform == "darwin" and Path("/usr/bin/sandbox-exec").exists()
 
 
 def sandbox_mode() -> str:
-    """'docker', 'seatbelt', or 'unavailable' — never claim a sandbox we cannot run."""
+    """'docker', 'seatbelt', or 'none' — never claim a sandbox we cannot run."""
     ok, _ = docker_available()
     if ok:
         return "docker"
-    if seatbelt_available():
-        return "seatbelt"
-    return "unavailable"
+    return "seatbelt" if seatbelt_available() else "none"
 
 
 def sandbox_unavailable_reason() -> str:
     ok, reason = docker_available()
     if ok or seatbelt_available():
         return "ok"
-    return (f"no Python sandbox on this platform ({sys.platform}): Docker is unavailable "
+    return (f"no sandbox available on this server ({sys.platform}): Docker is unavailable "
             f"({reason}) and macOS seatbelt (sandbox-exec) is not present. "
-            "Start Docker to trial Python strategies; DSL trials do not need the sandbox.")
+            "Start Docker to trial Python strategies; strategy-language trials do not need the sandbox.")
 
 
 def _write_workdir(work: Path, source: str, frames: list[pd.DataFrame]) -> None:
@@ -153,6 +151,9 @@ def run_python_batch(source: str, frames: list[pd.DataFrame],
                 raise SandboxError(f"sandbox timeout after {timeout_s:.0f}s") from None
             except OSError as exc:
                 raise SandboxError(f"sandbox could not start: {exc}") from None
+        elif not seatbelt_available():
+            # fail closed: user code never runs outside a sandbox
+            raise SandboxError("no sandbox available on this server")
         else:
             profile = _seatbelt_profile(work)
             cmd = [

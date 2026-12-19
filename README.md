@@ -245,7 +245,7 @@ backend/
   safety/timetravel.py time-travel test + static AST fill-timing / look-ahead flags
   safety/source_flags.py Pine/TradingView assumption flags + transplanted-market labels (advisory)
   sandbox/            Docker runner (no network, read-only, 1 CPU, 512 MB) + macOS seatbelt fallback;
-                   reports 'unavailable' honestly where neither can run
+                   reports 'none' honestly where neither can run (fails closed)
   stats/              rank, DSR, PBO (CSCV), random-timing arm (exact vectorised), edge diagnostics, sizing bootstrap
   placebo/            sibling generation, canonical dedupe, manifest sampling
 data/                 fetch_klines.py, loader.py, klines/ (parquet, gitignored)

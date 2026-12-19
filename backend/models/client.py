@@ -314,6 +314,20 @@ def claude_backend() -> str:
     return "cli"
 
 
+def translation_available() -> bool:
+    """Can this server translate Python, Pine or English into the strategy language?
+
+    False on a hosted copy with no Anthropic key, no nexus model and no `claude` CLI login: such
+    trials are refused up front instead of failing after they start.
+    """
+    backend = claude_backend()
+    if backend == "anthropic":
+        return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    if backend == "nexus":
+        return bool(config.CLAUDE_MODEL)
+    return _claude_cli_path() is not None
+
+
 async def claude_complete(system: str, user: str, *, max_tokens: int = 2000,
                           temperature: float = 0.2) -> ModelResult:
     backend = claude_backend()

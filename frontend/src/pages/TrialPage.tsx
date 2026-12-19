@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getExamples, knownExamples } from "../api";
+import { getExamples, getHealth, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
+import { exampleHook } from "../components/ClaimPanels";
 import { DocketTicker } from "../components/DocketTicker";
 import { LaunchRail } from "../components/LaunchRail";
 import { Reveal } from "../components/motion/Motion";
@@ -27,13 +28,40 @@ export function TrialPage() {
   // deep links: /?example=<id> loads a strategy (and its claim); /?claim=1 opens the claim fields
   const [preselect] = useState<string | null>(() => query.get("example"));
   const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
+  const [translationOff, setTranslationOff] = useState(false);
   const booted = useRef(false);
 
   useEffect(() => {
     getExamples()
       .then(setExamples)
       .catch(() => undefined);
+    getHealth()
+      .then((h) => setTranslationOff(h.translation === false))
+      .catch(() => undefined);
   }, []);
+
+  // A server that cannot translate offers strategy-language examples that run live, and opens the
+  // recorded run of each Python / English example instead.
+  const liveExamples = examples.filter((e) => !e.recorded_trial_id);
+  const recorded = examples.filter((e) => e.recorded_trial_id);
+  // a recorded run filed with a post's claim: what a hosted copy offers instead of pasting reel rules
+  const recordedClaim = recorded.find((e) => e.claim?.metric);
+  const openRecorded = (id: string) => {
+    scrollTop();
+    void replay(id);
+  };
+
+  // /?example=<id> naming an example this server only has as a recorded run: open that run
+  const openedRecorded = useRef(false);
+  useEffect(() => {
+    if (openedRecorded.current || !preselect) return;
+    const rec = recorded.find((e) => e.id === preselect);
+    if (rec?.recorded_trial_id) {
+      openedRecorded.current = true;
+      openRecorded(rec.recorded_trial_id);
+    }
+    // recorded changes only when the example list arrives
+  }, [preselect, recorded.length]);
 
   useEffect(() => {
     if (booted.current) return;
@@ -107,7 +135,7 @@ export function TrialPage() {
             <div className="idle-gap" />
             <Reveal delay={0.42} className="idle-launch">
               <LaunchRail
-                examples={examples}
+                examples={liveExamples}
                 busy={run.status === "submitting"}
                 error={run.status === "idle" ? run.error : null}
                 preselect={preselect}
@@ -117,16 +145,55 @@ export function TrialPage() {
                   setLastClaim(spec.claim ?? null);
                   scrollTop();
                   navigate("/", { replace: true, keepScroll: true });
-                  void startLive(spec);
+                  // an unedited strategy-language example keeps its registered look-alike choices
+                  const ex = liveExamples.find((e) => e.manifest && e.source === spec.source);
+                  void startLive(ex ? { ...spec, format: "dsl", manifest: ex.manifest } : spec);
                 }}
               />
             </Reveal>
-            <p className="lib-cta micro">
-              saw a backtest in a post?{" "}
-              <button type="button" className="text-btn" onClick={() => setClaimSignal((n) => n + 1)}>
-                paste its rules and put the claim on trial →
-              </button>
-            </p>
+            {translationOff && (
+              <div className="hosted-note">
+                <p className="lib-cta micro">
+                  this hosted copy runs strategy-language trials · Python, Pine and English need Claude
+                  translation, which is off here (run PLACEBO locally for it)
+                </p>
+                {recorded.length > 0 && (
+                  <div className="demo-row">
+                    <span className="micro">recorded runs</span>
+                    {recorded.map((ex) => (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        className="demo-link"
+                        title={ex.description}
+                        onClick={() => openRecorded(ex.recorded_trial_id as string)}
+                      >
+                        {exampleHook(ex) ? `${exampleHook(ex)} · ` : ""}
+                        {ex.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {/* without translation a pasted reel (Pine / English) would be refused: offer a recorded one */}
+            {!translationOff ? (
+              <p className="lib-cta micro">
+                saw a backtest in a post?{" "}
+                <button type="button" className="text-btn" onClick={() => setClaimSignal((n) => n + 1)}>
+                  paste its rules and put the claim on trial →
+                </button>
+              </p>
+            ) : (
+              recordedClaim?.recorded_trial_id && (
+                <p className="lib-cta micro">
+                  saw a backtest in a post?{" "}
+                  <button type="button" className="text-btn" onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}>
+                    see one put on trial →
+                  </button>
+                </p>
+              )
+            )}
             <p className="lib-cta micro lib-cta-2">
               no strategy at hand?{" "}
               <Link to="/library" className="text-btn">
