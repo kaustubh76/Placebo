@@ -12,6 +12,7 @@ import { SpeedRace } from "./SpeedRace";
 import { Disclosure } from "./Disclosure";
 import { Guard } from "./ErrorBoundary";
 import { BlindTest, EdgeProfile, EquityChart, FindingsPanel } from "./V2Panels";
+import { ClaimPanel, KillersPanel } from "./ClaimPanels";
 import { VerdictHero } from "./VerdictHero";
 import { VitalStrip } from "./VitalStrip";
 
@@ -118,8 +119,18 @@ export function ResultView({
         </section>
       )}
 
+      <Guard label="claim on trial">
+        <ClaimPanel report={report} trialId={trialId} demo={isDemo} />
+      </Guard>
+
+      {(report.derived?.killers?.length ?? 0) > 0 && (
+        <Guard label="six ways a backtest lies">
+          <KillersPanel killers={report.derived!.killers!} onOpenEvidence={onOpenEvidence} />
+        </Guard>
+      )}
+
       {hasHist && report.placebo && (
-        <section className="result-sec">
+        <section className="result-sec" id="lookalikes">
           <div className="sec-head">
             <h2 className="micro">{v2 ? "two control arms" : "placebo group"}</h2>
             <span className="micro">

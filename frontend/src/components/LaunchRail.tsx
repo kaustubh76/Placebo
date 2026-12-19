@@ -3,7 +3,8 @@ import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { MAX_SOURCE_CHARS, getHealth } from "../api";
 import { detectFormat, scopeWarning } from "../format";
-import type { ExampleStrategy, TrialSpec } from "../types";
+import type { ClaimSpec, ExampleStrategy, TrialSpec } from "../types";
+import { ClaimInput, claimToSend } from "./ClaimPanels";
 
 const STORAGE_KEY = "placebo.form.v2";
 
@@ -111,6 +112,8 @@ export function LaunchRail({
   const gutterRef = useRef<HTMLPreElement>(null);
   const settingsRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  // what a post claimed about the pasted rules (not persisted with the form)
+  const [claim, setClaim] = useState<ClaimSpec | null>(null);
   // null = unknown (older server or offline): never warn on a guess
   const [pythonSandbox, setPythonSandbox] = useState<boolean | null>(null);
 
@@ -164,11 +167,13 @@ export function LaunchRail({
   const expanded = focused || form.source.length > 0;
   const lines = Math.max(1, form.source.split("\n").length);
   const tooLong = form.source.length > MAX_SOURCE_CHARS;
-  const canSubmit = !busy && form.source.trim().length > 0 && !tooLong;
+  const claimSend = claimToSend(claim);
+  const canSubmit = !busy && form.source.trim().length > 0 && !tooLong && claimSend !== "invalid";
 
   function loadExample(ex: ExampleStrategy) {
     setActiveExample(ex.id);
     setHint(ex.hint ?? null);
+    setClaim(ex.claim ?? null);
     setForm((f) => ({
       ...f,
       source: ex.source,
@@ -197,6 +202,7 @@ export function LaunchRail({
       fee_bps: Number(form.fee_bps),
       slippage_bps: Number(form.slippage_bps),
       public: form.public,
+      ...(claimSend ? { claim: claimSend } : {}), // canSubmit already excludes "invalid"
     });
   }
 
@@ -372,6 +378,8 @@ export function LaunchRail({
           </button>
         </div>
       </div>
+
+      {expanded && <ClaimInput value={claim} onChange={setClaim} />}
 
       <AnimatePresence>
         {settingsOpen && (

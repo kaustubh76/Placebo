@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { VERDICT_META, copyText, fmtInt, fmtMs, verdictColor, verdictShort } from "../format";
 import { toast, useTypewriter } from "../hooks";
 import { assumptionsOf } from "../flow";
+import { TrustChips } from "./ClaimPanels";
 import { EASE_OUT } from "../motion";
 import { tidyProse, tokenizeProse } from "../prose";
 import type { TrialReport } from "../types";
@@ -56,6 +57,8 @@ function caseFile(report: TrialReport, v2: boolean): [string, string][] {
     report.random_null?.n ? `${fmtInt(report.random_null.n)} random-timing` : null,
   ].filter(Boolean);
   if (controls.length) rows.push(["controls", controls.join(" · ")]);
+  const fp = report.derived?.fingerprint;
+  if (fp) rows.push(["evidence", `sha256 ${fp.short}`]);
   return rows;
 }
 
@@ -255,6 +258,7 @@ export function VerdictHero({
             )}
             <span className="hero-expl-typed">{renderProse(tokens)}</span>
           </p>
+          <TrustChips report={report} />
           {st ? (
             <>
             <div className="hero-rank">
