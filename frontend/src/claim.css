@@ -1,0 +1,12 @@
+/* Claim on trial, six backtest killers, source flags, sandbox honesty.
+   Kept apart from styles.css so concurrent edits there never conflict. Uses the tokens in :root. */
+
+/* ---- sandbox availability (health) ---- */
+.strip-status.warn .strip-dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px rgba(217, 154, 43, 0.8);
+}
+.inst-warn {
+  color: var(--amber);
+  white-space: normal;
+}

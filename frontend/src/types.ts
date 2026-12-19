@@ -717,6 +717,9 @@ export interface HealthData {
   claude_model: string;
   sandbox_mode: string;
   docker_reason: string;
+  /** false where neither Docker nor macOS seatbelt can run user Python (older servers omit it) */
+  sandbox_available?: boolean;
+  sandbox_reason?: string;
   router: {
     requests: number;
     served_ultra: number;

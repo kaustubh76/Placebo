@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { MAX_SOURCE_CHARS } from "../api";
+import { MAX_SOURCE_CHARS, getHealth } from "../api";
 import { detectFormat, scopeWarning } from "../format";
 import type { ExampleStrategy, TrialSpec } from "../types";
 
@@ -111,6 +111,18 @@ export function LaunchRail({
   const gutterRef = useRef<HTMLPreElement>(null);
   const settingsRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  // null = unknown (older server or offline): never warn on a guess
+  const [pythonSandbox, setPythonSandbox] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    getHealth()
+      .then((h) => live && setPythonSandbox(typeof h.sandbox_available === "boolean" ? h.sandbox_available : null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -145,6 +157,10 @@ export function LaunchRail({
   const detected = useMemo(() => detectFormat(form.source), [form.source]);
   const warning = useMemo(() => scopeWarning(form.source), [form.source]);
   const effectiveFormat = form.format === "auto" ? detected : form.format;
+  const sandboxWarning =
+    effectiveFormat === "python" && pythonSandbox === false
+      ? "No Python sandbox on this server (Docker is not running), so a Python trial would be untrialable. Pine or plain English still work."
+      : null;
   const expanded = focused || form.source.length > 0;
   const lines = Math.max(1, form.source.split("\n").length);
   const tooLong = form.source.length > MAX_SOURCE_CHARS;
@@ -303,6 +319,7 @@ export function LaunchRail({
           ) : (
             warning && <span className="launch-warn">{warning}</span>
           )}
+          {!tooLong && sandboxWarning && <span className="launch-warn">{sandboxWarning}</span>}
         </div>
         <div className="launch-actions">
           <button
