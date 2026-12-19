@@ -6,12 +6,12 @@ import json
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from backend import config, store
 from backend.models.client import ROUTER_STATS, claude_backend
@@ -42,6 +42,26 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="PLACEBO", version="1.0", lifespan=lifespan)
 
 
+class ClaimSpec(BaseModel):
+    """What a post claimed about the strategy (descriptive: never changes the verdict)."""
+    metric: Literal["total_return_pct", "monthly_return_pct", "win_rate_pct", "profit_factor", "sharpe"] | None = None
+    value: float | None = Field(None, ge=-1e7, le=1e7)
+    note: str | None = Field(None, max_length=280)
+    declared_tries: int | None = Field(None, ge=0, le=100_000_000)
+
+    @model_validator(mode="after")
+    def _metric_and_value_together(self):
+        if (self.metric is None) != (self.value is None):
+            raise ValueError("claim metric and value go together")
+        if self.metric == "win_rate_pct" and self.value is not None and not 0 <= self.value <= 100:
+            raise ValueError("a win rate is between 0 and 100")
+        if self.metric == "profit_factor" and self.value is not None and self.value < 0:
+            raise ValueError("a profit factor is not negative")
+        if self.note is not None:
+            self.note = " ".join(self.note.split()) or None
+        return self
+
+
 class TrialRequest(BaseModel):
     source: str = Field(min_length=1, max_length=MAX_SOURCE_CHARS)
     format: str = "auto"
@@ -53,6 +73,8 @@ class TrialRequest(BaseModel):
     parent_trial_id: str | None = None
     # strategy-language trials only: the free choices that define the AI look-alikes
     manifest: dict | None = None
+    # what a post claimed about it; stored with the report, compared on the report page
+    claim: ClaimSpec | None = None
 
 
 @app.post("/api/trials")
@@ -94,6 +116,8 @@ async def create_trial(req: TrialRequest):
     if not data_path.exists():
         raise HTTPException(503, f"market data for {req.asset} {req.timeframe} is not cached")
     spec = req.model_dump()
+    if not spec.get("claim") or not any(v is not None for v in spec["claim"].values()):
+        spec.pop("claim", None)
     manifest = spec.pop("manifest", None)
     if manifest is not None:
         spec["parent_manifest"] = manifest
@@ -198,6 +222,7 @@ async def get_trial(trial_id: str):
                     "holdout_looks": (lin or {}).get("holdout_looks", 0),
                     "trials": store.lineage_trials(lineage_id)} if lin else None,
         "report": row["report"],
+        "derived": _derived(row),
     })
 
 
@@ -355,6 +380,62 @@ async def forward_run(run_id: str):
 
 
 # ----------------------------------------------------------------------------- "If I invest $X"
+_DERIVED_CACHE: dict[tuple[str, int], dict | None] = {}
+
+
+def _derived(row: dict) -> dict | None:
+    """Read-time evidence (honest N, source flags, transplant, six killers, fingerprint): pure
+    functions of the stored report and source, cached per stored report."""
+    from backend.claim import derive
+    rep = row.get("report")
+    if not rep or not rep.get("verdict"):
+        return None
+    key = (row["id"], hash(row.get("report_json") or ""))
+    if key not in _DERIVED_CACHE:
+        if len(_DERIVED_CACHE) > 256:
+            _DERIVED_CACHE.clear()
+        _DERIVED_CACHE[key] = derive(rep, row.get("source"))
+    return _DERIVED_CACHE[key]
+
+
+_CLAIM_DECOMP: dict[tuple[str, int], dict] = {}
+
+
+@app.post("/api/trials/{trial_id}/claim")
+async def claim_check_endpoint(trial_id: str, req: ClaimSpec):
+    """Put a post's claim next to the trial's evidence. Descriptive: never writes to the report."""
+    from backend.claim import claim_check, decomposition
+    from backend.pipeline import EVAL_POOL
+    from data.loader import DataUnavailable, load_klines
+    row = store.get_trial(trial_id)
+    if row is None:
+        raise HTTPException(404, "trial not found")
+    rep = row.get("report") or {}
+    if not rep.get("verdict"):
+        raise HTTPException(409, "the trial has not finished yet")
+    key = (trial_id, hash(row.get("report_json") or ""))
+
+    def work():
+        decomp = _CLAIM_DECOMP.get(key)
+        if decomp is None:
+            if not (rep.get("translation") or {}).get("strategy"):
+                decomp = {"available": False, "reason": "this trial has no translated strategy to re-run"}
+            else:
+                try:
+                    df, _ = load_klines(row["asset"], row["timeframe"])
+                except DataUnavailable as exc:
+                    return {"available": False, "reason": "data_unavailable", "detail": str(exc)}
+                decomp = decomposition(rep, df)
+            if len(_CLAIM_DECOMP) > 64:
+                _CLAIM_DECOMP.clear()
+            _CLAIM_DECOMP[key] = decomp
+        return claim_check(rep, None, row.get("source"), metric=req.metric, value=req.value, note=req.note,
+                           declared_tries=req.declared_tries, decomp=decomp)
+
+    out = await asyncio.get_running_loop().run_in_executor(EVAL_POOL, work)
+    return JSONResponse(out)
+
+
 class DosageRequest(BaseModel):
     capital: float = Field(10_000.0, gt=0, le=1e9)
     horizon_days: int = Field(90, ge=5, le=730)
@@ -466,7 +547,8 @@ async def preview_svg(trial_id: str):
     row = store.get_trial(trial_id)
     if row is None or not row.get("report"):
         raise HTTPException(404, "report not ready")
-    return Response(content=render_preview_svg(row["report"]), media_type="image/svg+xml")
+    fp = (_derived(row) or {}).get("fingerprint") or {}
+    return Response(content=render_preview_svg(row["report"], fp.get("short")), media_type="image/svg+xml")
 
 
 def _esc(s: Any) -> str:
@@ -474,7 +556,7 @@ def _esc(s: Any) -> str:
             .replace('"', "&quot;"))
 
 
-def render_preview_svg(report: dict) -> str:
+def render_preview_svg(report: dict, fingerprint: str | None = None) -> str:
     v = report.get("verdict") or {}
     label = v.get("label", "TRIAL")
     diag = report.get("diagnosis") or v.get("diagnosis") or {}
@@ -515,6 +597,7 @@ def render_preview_svg(report: dict) -> str:
 {''.join(bars)}
 <text x="600" y="490" fill="#8fa3bf" font-family="Helvetica,Arial" font-size="16">Placebo sibling Sharpe distribution (red line = your strategy)</text>
 <text x="48" y="596" fill="#6b7c93" font-family="Helvetica,Arial" font-size="14">{_esc(config.DISCLAIMER)}</text>
+{f'<text x="1152" y="620" text-anchor="end" fill="#6b7c93" font-family="Menlo,monospace" font-size="13">evidence {_esc(fingerprint)}</text>' if fingerprint else ''}
 </svg>'''
     return svg
 
