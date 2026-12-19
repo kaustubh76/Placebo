@@ -1,0 +1,14 @@
+# PLACEBO backend (Python 3.11). Versions are the ones the project is built and tested with.
+fastapi==0.168.1
+uvicorn==0.57.0
+httpx==0.29.0
+pydantic==2.14.4
+pandas==3.1.2
+numpy==2.4.6
+scipy==1.17.1
+pyarrow==26.0.1
+jsonschema==4.26.0
+
+# tests
+pytest==9.2.0
+pytest-asyncio==1.5.0

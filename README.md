@@ -2,6 +2,15 @@
 
 **A control group for every AI trading strategy.**
 
+[![CI](https://github.com/kaustubh76/Placebo/actions/workflows/ci.yml/badge.svg)](https://github.com/kaustubh76/Placebo/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+· Built for the Fireworks Ultra-fast Buildathon · Protocol [v2.1](PROTOCOL.md)
+
+AI makes impressive backtests cheap. PLACEBO tells you whether a strategy's edge is real, or whether
+the same idea with random timing, or any of its AI-generated look-alikes, would have done just as well.
+
+![A finished trial: approved, with the six pre-registered gates and the evidence behind them](docs/screenshots/report.png)
+
 Paste any trading strategy — AI-written or your own (Python / Pine Script / plain English).
 PLACEBO puts it on trial in about half a minute:
 
@@ -37,6 +46,10 @@ Then, on every finished trial:
   All 15 results are published, failures included; "passed" means 🟢 APPROVED, never "recommended".
   Every one runs as a paper forward trial, and near-misses get the Strategy Doctor with every try counted.
 
+| Paste a strategy | Strategy library | Strategy Doctor on the library |
+|---|---|---|
+| ![Trial page](docs/screenshots/trial.png) | ![Strategy library](docs/screenshots/library.png) | ![Doctor results](docs/screenshots/doctor.png) |
+
 > **Disclaimer:** PLACEBO tests strategies. It does not recommend trades. Past performance does not
 > predict future results. Forward trials are paper only.
 
@@ -46,9 +59,11 @@ Requirements: Python 3.11, Node 20+, Docker Desktop (for the sandbox; the runner
 macOS seatbelt sandbox if Docker is unavailable), and the `claude` CLI on PATH for the Claude calls.
 
 ```bash
-cd placebo
-uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python \
-    fastapi uvicorn httpx pandas numpy scipy pyarrow jsonschema pytest pytest-asyncio
+git clone https://github.com/kaustubh76/Placebo.git && cd Placebo
+uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+# (or: python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt)
+
+cp .env.example .env    # then set FIREWORKS_API_KEY (server-side only, never committed)
 
 # 1) Market data (Binance public klines -> data/klines/*.parquet; ~1 min)
 .venv/bin/python data/fetch_klines.py
@@ -115,14 +130,29 @@ grammar and semantics are in `PROTOCOL.md` and `backend/dsl/schema.json`.
 Thresholds, formulas and every pre-registered decision are in [`PROTOCOL.md`](PROTOCOL.md).
 Summary:
 
-Protocol **v2** (two-arm design, registered 2026-12-16 before any v2 corpus trial; changelog in PROTOCOL.md):
+Protocol **v2** (two-arm design) was registered on 2026-12-16, before any v2 corpus trial. **v2.1**
+(registered 2026-12-17 06:53 UTC) adds gate **E6**. The changelog is in PROTOCOL.md.
 
 | Verdict | Rule |
 |---|---|
 | ⚪ UNTRIALABLE | unsupported construct, sandbox failure, or fidelity gate failed |
 | 🔴 FAILED SAFETY | time-travel difference at any checkpoint, or fill-timing violation |
-| 🟢 APPROVED | **E1** beats ≥ 95% of random timing with the same exposure **and** **E2** DSR ≥ 0.95 (N = look-alikes + lineage tries) **and** **E3** beats ≥ 50% of random timing on the holdout (≥ 3 trades) **and** **E4** ≥ 30 trades **and** **E5** ≥ 50% of look-alikes share the edge *or* it beats 95% of them |
-| 🟡 NO BETTER THAN PLACEBO | everything else — always with one specific diagnosis |
+| 🟢 APPROVED | all six gates pass (see below) |
+| 🟡 NO BETTER THAN PLACEBO | everything else, always with one specific diagnosis |
+
+| Gate | Passes when |
+|---|---|
+| **E1** timing skill | beats ≥ 95% of random timing with the same exposure and turnover |
+| **E2** survives selection | Deflated Sharpe ≥ 0.95, with N = look-alikes + lineage tries |
+| **E3** holds out of sample | beats ≥ 50% of random timing on the holdout (needs ≥ 3 holdout trades) |
+| **E4** enough trades | ≥ 30 in-sample trades |
+| **E5** robust idea | ≥ 50% of look-alikes share the edge, *or* it beats 95% of them |
+| **E6** enough look-alikes (v2.1) | ≥ 30 distinct AI look-alikes remain after de-duplication |
+
+> **Disclosure.** E6's threshold was chosen *after* the strategy library results were known. Three
+> library approvals rested on only 5–18 distinct look-alikes. Every stored result was re-judged from
+> its stored numbers (`eval/rejudge_v21.py`), and the v2 verdict is shown next to the v2.1 one on
+> every affected report.
 
 ## API
 
@@ -148,12 +178,12 @@ backend/
   app.py              FastAPI + SSE + static frontend + OG preview
   orchestrator.py     trial state machine + event bus
   pipeline.py         intake → safety → translate → fidelity → placebo → random-timing arm → stats → diagnose → verdict
-  verdict.py          pre-registered gates E1–E5, diagnosis priority, deterministic fallback summary
+  verdict.py          pre-registered gates E1–E6, diagnosis priority, deterministic fallback summary
   findings.py         ranked, number-backed findings + treatment codes + number-grounding check
   doctor.py           Strategy Doctor: Ultra-fast treatments, train/validation/sealed-holdout selection
   live/feed.py        Binance public closed klines (no keys) joined to the cached history
   live/forward.py     paper forward trials, drift band, background refresh loop
-  dsl/manifest.py     automatic choice manifest for strategy-language submissions
+  dsl/manifest.py     automatic choice manifests; registered ranges kept for Doctor-treated children
   store.py            SQLite: trials, events, run logs, daily usage
   config.py           env, caps, seeds, thresholds
   models/client.py    streaming Fireworks client (Ultra + Claude backends), served-model checks
@@ -169,8 +199,12 @@ backend/
 data/                 fetch_klines.py, loader.py, klines/ (parquet, gitignored)
 frontend/             React + TypeScript UI (trial page, live histogram, report, scoreboard)
 trials/corpus/        27 public strategies + provenance.csv
-eval/                 gates.py (G1–G4), run_corpus.py, robustness.py, results.md
+trials/library/       registry.json (pre-registered classic strategies) + results.json (every result)
+eval/                 gates.py (G1–G4), run_corpus.py, run_library.py, rejudge_v21.py, robustness.py, results.md
 tests/                pytest unit suite (offline, no API calls)
+docs/                 PLACEBO_Spec.md (design spec), screenshots/
+scripts/              check_submission.sh (one-command pre-submission check)
+.github/workflows/    ci.yml (tests + frontend type-check and build on every push)
 ```
 
 ## Evaluation
@@ -192,7 +226,8 @@ tests/                pytest unit suite (offline, no API calls)
 - **Public corpus (`eval/run_corpus.py`)** — 27 strategies: 15 AI-written (fresh outputs with
   prompts and dates in `trials/corpus/provenance.csv`), 8 classic public strategies, 2 planted
   look-ahead cheats, 2 controls. Every strategy is run and every verdict is published in
-  `eval/results.md` next to its v1 verdict; no exclusions after running. Protocol v2 result:
+  `eval/results.md` next to its v1 verdict; no exclusions after running. Protocol v2 result (v2.1's E6
+  changed none of them):
   **2 failed safety** (both planted cheats), **1 untrialable** (a rolling percentile-rank filter the
   language does not express), **24 no better than placebo**, **0 approved** — and now each with a
   specific diagnosis: *No signal* 8 · *Luck after selection* 6 · *Just riding the market* 6 ·
@@ -200,6 +235,17 @@ tests/                pytest unit suite (offline, no API calls)
   (beat ≥ 95% of random entries) but do not survive the deflated Sharpe; the closest (a SOL daily trend
   strategy) misses at DSR 0.947. Six trials that hit sandbox timeouts while the host was thermally
   throttled were re-run; `eval/rederive_v2.py` re-applies only the deterministic diagnosis layer.
+- **Strategy library (`eval/run_library.py`)**: 5 classic strategies × BTC/ETH/SOL, registered on
+  2026-12-17 05:52 UTC, before any of them was tested.
+  - **Under v2:** 4 of 15 passed.
+  - **Under v2.1:** **1 of 15 passes**: 28-day time-series momentum on BTC (38 look-alikes, DSR 1.00,
+    beats 91% of random timing on the holdout). Momentum on SOL and EMA 20/100 on BTC and ETH became
+    *Too few look-alikes to judge*.
+  - **The Strategy Doctor** was then run on those three, since each was one gate short. Momentum on
+    SOL had no surviving treatment. Both EMA treatments passed E1–E5 but failed E6 again (4 and 17
+    look-alikes), so **0 passed after treatment**. Extending the near-miss rule to E6 is a disclosed
+    amendment, made after the results were known.
+  - Every result, failures included, is on `/library` and in `trials/library/results.json`.
 - **Robustness (`eval/robustness.py`)** — same strategy with 3 seeds: verdict stable
   (NO BETTER THAN PLACEBO in all 3; placebo percentile 0.458 / 0.453 / 0.493; DSR 0.19 / 0.18 /
   0.15). LLM placebo vs manifest-sampling placebo: comparable Sharpe distributions
@@ -217,7 +263,12 @@ v2 adds: the random-timing arm (held positions, exposure matching, exact equalit
 evaluator with the engine), the gap policy, the gate/diagnosis decision table, findings and the
 number-grounding check, strategy-language trials and the lineage N, the Strategy Doctor's selection
 protocol, the outcome/sizing bootstrap, the live-feed parser/refresh (mocked HTTP) and the forward
-snapshot's causality (61 tests).
+snapshot's causality. v2.1 adds gate E6, the library merge, current-protocol near-miss picking and
+the treated-child manifest (70 tests).
+
+CI (`.github/workflows/ci.yml`) runs the test suite plus the frontend type-check and build on every
+push. Before submitting, `scripts/check_submission.sh` checks everything in one go: required files,
+a secret scan, tests, the frontend build, pushed state, CI status, repo visibility and the time left.
 
 ## Credits and prior work
 
@@ -236,3 +287,9 @@ snapshot's causality (61 tests).
 Novelty statement (honest): *We found no product that generates a sibling placebo group for a
 given strategy and pairs it with a structural look-ahead test. The statistics are established;
 the packaging, the speed and the placebo-group generation are ours.*
+
+Design spec: [`docs/PLACEBO_Spec.md`](docs/PLACEBO_Spec.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Kaushtubh Agrawal. PLACEBO tests strategies. It does not recommend trades.

@@ -1,4 +1,4 @@
-"""Go / no-go gates G1-G4 from PLACEBO_Spec.md §20.
+"""Go / no-go gates G1-G4 from docs/PLACEBO_Spec.md §20.
 
 G1 Sibling diversity: 64 siblings for one strategy -> >=70% distinct after de-duplication;
    Sharpe spread non-trivial (pre-registered: IQR of annualised IS Sharpe >= 0.2).
