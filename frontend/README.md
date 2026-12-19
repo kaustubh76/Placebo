@@ -76,9 +76,9 @@ npm install
 npm run build
 ```
 
-`vite.config.ts` pins the build to `dist/index.html` + `dist/assets/app.js`, which is what
-`backend/app.py` serves (`/assets` is mounted from `dist/assets`; `/trial/<id>` gets OG tags
-injected into the built HTML).
+`backend/app.py` serves the build: `dist/index.html` for every page and `/assets` mounted from
+`dist/assets` (asset names carry a content hash, so a rebuild is never masked by a cached bundle);
+`/trial/<id>` gets OG tags injected into the built HTML.
 
 ### Iterate with hot reload
 

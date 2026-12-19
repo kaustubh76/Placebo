@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ApiError, getLibrary, trialFromStrategy } from "../api";
 import { copyText, fmtDate, fmtNum, fmtPct, fmtSignedPct, verdictColor, verdictShort } from "../format";
-import { BASE_TITLE, toast, useDocumentTitle } from "../hooks";
+import { BASE_TITLE, toast, useDocumentTitle, usePoll } from "../hooks";
 import { Link, navigate } from "../router";
 import type { LibraryData, LibraryEntry, LibraryMarket, LibraryTrialSummary } from "../types";
 
@@ -254,19 +254,13 @@ export function LibraryPage() {
   const [data, setData] = useState<LibraryData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
+  usePoll(
+    (signal) =>
       getLibrary()
-        .then((d) => alive && (setData(d), setError(null)))
-        .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
-    load();
-    const id = window.setInterval(load, 20_000);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, []);
+        .then((d) => !signal.aborted && (setData(d), setError(null)))
+        .catch((e) => !signal.aborted && setError(e instanceof Error ? e.message : String(e))),
+    20_000,
+  );
 
   const stats = useMemo(() => {
     const ms = (data?.entries ?? []).flatMap((e) => e.markets.map((m) => ({ e, m })));

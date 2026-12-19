@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { useHashLanding } from "../hooks";
 import { Link } from "../router";
 import type { TrialReport } from "../types";
 import { DoctorPanel } from "./DoctorPanel";
@@ -39,6 +40,8 @@ export function ResultView({
   source?: string;
   onOpenEvidence?: (key: string) => void;
 }) {
+  // /trial/<id>#forward (or #doctor, #dosage, ...) lands on that section once it has rendered
+  useHashLanding(true);
   const [doctorKick, setDoctorKick] = useState(0);
   const hasHist = (report.placebo?.sharpes?.length ?? 0) > 0;
   const isDemo = !!demo || trialId.startsWith("demo-");

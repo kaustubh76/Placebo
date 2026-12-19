@@ -111,6 +111,7 @@ export function DosagePanel({ trialId, report }: { trialId: string; report: Tria
           <span className="micro">if I put in</span>
           <input
             type="number"
+            inputMode="numeric"
             min={0}
             max={MAX_CAPITAL}
             step={100}

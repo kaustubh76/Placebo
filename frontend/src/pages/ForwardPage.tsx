@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { getForwardBoard } from "../api";
-import { fmtDate, fmtInt, fmtNum, fmtSignedPct, timeAgo, verdictColor, verdictShort } from "../format";
-import { BASE_TITLE, useDocumentTitle } from "../hooks";
+import { useEffect, useRef, useState } from "react";
+import { getForwardBoard, getScoreboard, getTrial } from "../api";
+import { fmtDate, fmtInt, fmtNum, fmtSignedPct, signTone, timeAgo, verdictColor, verdictShort } from "../format";
+import { BASE_TITLE, useDocumentTitle, usePoll } from "../hooks";
 import { Link, rowLinkProps } from "../router";
-import type { ForwardBoard } from "../types";
+import type { ForwardBoard, ScoreboardData, VerdictCode } from "../types";
 
 const TONE: Record<string, string> = {
   "WITHIN EXPECTATIONS": "good",
@@ -11,30 +11,73 @@ const TONE: Record<string, string> = {
   "DRIFT ALERT": "bad",
 };
 
+/** A trial's verdict as its dossier states it today (a forward run keeps the copy from its enrolment). */
+interface Standing {
+  verdict: VerdictCode | null;
+  title: string | null;
+  protocol: number | null;
+}
+
+function standings(sb: ScoreboardData): Record<string, Standing> {
+  const out: Record<string, Standing> = {};
+  for (const t of Array.isArray(sb?.trials) ? sb.trials : []) {
+    out[t.id] = { verdict: t.verdict ?? null, title: t.diagnosis ?? null, protocol: t.protocol ?? null };
+  }
+  return out;
+}
+
 export function ForwardPage() {
   useDocumentTitle(`Forward trials — ${BASE_TITLE}`);
   const [data, setData] = useState<ForwardBoard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // the public ledger, read alongside the board, so each row states the verdict the dossier states
+  const [ledger, setLedger] = useState<Record<string, Standing> | null>(null);
+  // the table waits for the first ledger read, so a stale enrolment verdict never flashes up
+  const [ledgerTried, setLedgerTried] = useState(false);
+  // private trials are not on the ledger: each is read once from its own record (null = unreadable)
+  const [privateStanding, setPrivateStanding] = useState<Record<string, Standing | null>>({});
+  const asked = useRef(new Set<string>());
 
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      getForwardBoard()
-        .then((d) => {
-          if (!alive) return;
-          setData(d);
-          setError(null);
-        })
-        .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
-    load();
-    const id = window.setInterval(load, 30_000);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, []);
+  usePoll(
+    (signal) =>
+      Promise.all([
+        getForwardBoard()
+          .then((d) => {
+            if (signal.aborted) return;
+            setData(d);
+            setError(null);
+          })
+          .catch((e) => !signal.aborted && setError(e instanceof Error ? e.message : String(e))),
+        // if the ledger can't be read, rows keep the copy saved at enrolment
+        getScoreboard()
+          .then((sb) => !signal.aborted && setLedger(standings(sb)))
+          .catch(() => undefined)
+          .finally(() => !signal.aborted && setLedgerTried(true)),
+      ]),
+    30_000,
+  );
 
   const runs = Array.isArray(data?.runs) ? data.runs : [];
+  // the table (and the feed line under it) waits for the first ledger read
+  const tableReady = runs.length === 0 || ledgerTried;
+
+  useEffect(() => {
+    if (!ledger) return;
+    for (const r of Array.isArray(data?.runs) ? data.runs : []) {
+      const id = r.trial_id;
+      if (!id || ledger[id] || asked.current.has(id)) continue;
+      asked.current.add(id);
+      getTrial(id)
+        .then((d) => {
+          const rep = d.report;
+          const verdict = d.verdict ?? rep?.verdict?.code ?? null;
+          const title = rep?.diagnosis?.title ?? rep?.verdict?.diagnosis?.title ?? null;
+          const protocol = rep?.verdict?.protocol ?? rep?.protocol?.version ?? null;
+          setPrivateStanding((cur) => ({ ...cur, [id]: verdict ? { verdict, title, protocol } : null }));
+        })
+        .catch(() => setPrivateStanding((cur) => ({ ...cur, [id]: null })));
+    }
+  }, [ledger, data]);
   return (
     <div className="ledger fwp">
       <header className="ledger-head">
@@ -60,7 +103,7 @@ export function ForwardPage() {
           </Link>
         </p>
       )}
-      {runs.length > 0 && (
+      {runs.length > 0 && tableReady && (
         <div className="tbl-wrap">
           <table className="tbl fwp-tbl">
             <thead>
@@ -76,24 +119,51 @@ export function ForwardPage() {
               </tr>
             </thead>
             <tbody>
-              {runs.map((r) => (
+              {runs.map((r) => {
+                const now = ledger?.[r.trial_id] ?? privateStanding[r.trial_id] ?? null;
+                // a private trial whose own record is still being read
+                const pending = !!ledger && !ledger[r.trial_id] && !(r.trial_id in privateStanding);
+                const verdict = now?.verdict ?? r.verdict;
+                const title = now ? now.title : r.title;
+                const rejudged = !!(now?.verdict && r.verdict && now.verdict !== r.verdict);
+                return (
                 <tr key={r.id} className="fwp-row" {...rowLinkProps(`/trial/${r.trial_id}`)}>
                   <td>
                     <Link to={`/trial/${r.trial_id}`} className="text-btn">
                       {r.trial_id}
                     </Link>
-                    <span className="micro"> · {r.asset} {r.timeframe}</span>
+                    <span className="micro">
+                      {" · "}
+                      <span className="nowrap">
+                        {r.asset} {r.timeframe}
+                      </span>
+                    </span>
                   </td>
                   <td>
-                    <span className="fwp-v" style={{ color: verdictColor(r.verdict) }}>
-                      {verdictShort(r.verdict)}
-                    </span>
-                    {r.title ? <span className="micro"> · {r.title}</span> : null}
+                    {pending ? (
+                      <span className="fwp-v fwp-pending micro">reading the verdict…</span>
+                    ) : (
+                      <>
+                        <span className="fwp-v" style={{ color: verdictColor(verdict) }}>
+                          {verdictShort(verdict)}
+                        </span>
+                        {title ? <span className="micro"> · {title}</span> : null}
+                      </>
+                    )}
+                    {!pending && rejudged && (
+                      <span className="fwp-rejudged micro">
+                        <span className="nowrap">{verdictShort(r.verdict).toLowerCase()} at enrolment</span>
+                        {" · "}
+                        <span className="nowrap">
+                          re-judged{now?.protocol ? ` under protocol ${now.protocol}` : ""}
+                        </span>
+                      </span>
+                    )}
                   </td>
                   <td className="num" data-label="days live">
                     {fmtNum(r.days, 1)}
                   </td>
-                  <td className={`num ${(r.forward_return ?? 0) >= 0 ? "good" : "bad"}`} data-label="forward">
+                  <td className={`num ${signTone(r.forward_return)}`} data-label="forward">
                     {fmtSignedPct(r.forward_return, 1)}
                   </td>
                   <td className="num" data-label="buy & hold">
@@ -106,14 +176,15 @@ export function ForwardPage() {
                   <td className={TONE[r.status ?? ""] ?? ""} data-label="vs its backtest">
                     {r.status ?? "—"}
                   </td>
-                  <td className="micro">{r.last_update ? timeAgo(r.last_update) : "—"}</td>
+                  <td className="micro nowrap">{r.last_update ? timeAgo(r.last_update) : "—"}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
-      {data?.feed && (
+      {data?.feed && tableReady && (
         <p className="dr-foot micro">
           live feed: {fmtInt(data.feed.fetches)} fetches · {fmtInt(data.feed.bars_added)} bars added ·{" "}
           {fmtInt(data.feed.errors)} errors

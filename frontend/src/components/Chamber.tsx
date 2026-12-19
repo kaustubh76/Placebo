@@ -162,9 +162,21 @@ export function Chamber({
     }
     if (mode === "result") {
       const target = GATE_TARGET[name];
-      if (target.evidence) setFocus({ key: target.evidence, n: Date.now() });
-      else if (target.anchor) {
+      // the section a gate leads to is recorded in the URL, so a reload or a copied link returns to it
+      // (replaceState: no history entry, Back still leaves the dossier)
+      const mark = (anchor: string) => {
+        try {
+          window.history.replaceState(window.history.state, "", `#${anchor}`);
+        } catch {
+          // history unavailable: the jump itself still works
+        }
+      };
+      if (target.evidence) {
+        setFocus({ key: target.evidence, n: Date.now() });
+        mark("findings");
+      } else if (target.anchor) {
         document.getElementById(target.anchor)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        mark(target.anchor);
       }
     }
   };

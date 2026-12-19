@@ -98,15 +98,15 @@ if (typeof window !== "undefined") {
     // storage unavailable or corrupt: start with no memory
   }
   currentKey = ensureKey();
-  // a reload lands where the page was left
+  // a reload lands where the page was left; a #section link lands on its section instead
   const onLoad = positions.get(currentKey);
-  if (onLoad && onLoad > 0) restoreScroll(onLoad);
+  if (onLoad && onLoad > 0 && !window.location.hash) restoreScroll(onLoad);
 
   // registered before any React subscriber, so the position is saved before the route re-renders
   window.addEventListener("popstate", () => {
     positions.set(currentKey, window.scrollY);
     currentKey = ensureKey();
-    restoreScroll(positions.get(currentKey) ?? 0);
+    if (!window.location.hash) restoreScroll(positions.get(currentKey) ?? 0);
   });
   window.addEventListener("pagehide", () => {
     positions.set(currentKey, window.scrollY);

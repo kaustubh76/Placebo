@@ -4,6 +4,8 @@
    ========================================================================== */
 
 :root {
+  /* native controls (scrollbars, select popups, spinners, autofill) follow the dark chamber */
+  color-scheme: dark;
   --ink: #070a12;
   --ink-2: #0b101c;
   --line: rgba(255, 255, 255, 0.085);
@@ -4465,13 +4467,11 @@ kbd {
     transform 0.18s;
 }
 
-.lrow.link:hover .lrow-replay,
 .lrow.link:focus-within .lrow-replay {
   opacity: 1;
   transform: translate(0, -50%);
 }
 
-.lrow.link:hover .lrow-date-txt,
 .lrow.link:focus-within .lrow-date-txt {
   opacity: 0;
 }
@@ -4481,7 +4481,6 @@ kbd {
   color: #fff;
 }
 
-.lrow.link:hover,
 button.lrow:hover {
   background: rgba(255, 255, 255, 0.025);
   border-left-color: var(--c, var(--line));
@@ -6998,5 +6997,403 @@ button.lrow:hover {
     white-space: normal;
     max-width: 96px;
     line-height: 1.35;
+  }
+}
+
+/* ================================================================ chamber v12: one verdict, phones, sorting */
+
+/* ledger rows: hover reveals only where a pointer can hover; on a phone the row is one target */
+.lrow-replay {
+  pointer-events: none;
+}
+.lrow.link:focus-within .lrow-replay {
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .lrow.link:hover .lrow-replay {
+    opacity: 1;
+    transform: translate(0, -50%);
+    pointer-events: auto;
+  }
+  .lrow.link:hover .lrow-date-txt {
+    opacity: 0;
+  }
+  .lrow.link:hover {
+    background: rgba(255, 255, 255, 0.025);
+    border-left-color: var(--c, var(--line));
+    padding-left: 14px;
+  }
+}
+
+/* typography: no one-word orphans in titles, steadier rags in prose */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+/* the home headline's second sentence follows a <br>: give it its own block so it balances too */
+.idle-title span {
+  display: inline-block;
+  text-wrap: balance;
+}
+.fd-body p,
+.ev-body-inner,
+.fwp-intro,
+.lib-headline,
+.lib-rules,
+p.micro,
+.lineage-note,
+.ledger-empty p,
+.fatal p {
+  text-wrap: pretty;
+}
+
+/* the verdict typewriter: while it types, the typed layer wraps greedily so typed words never jump
+   between lines (pretty re-balances the last lines on every keystroke); the invisible ghost keeps
+   pretty, so the finished paragraph lands exactly where the ghost reserved it */
+.hero-expl:has(.hero-expl-ghost) .hero-expl-typed {
+  text-wrap: wrap;
+}
+
+/* section heads: the kicker never squeezes; when the subtitle has no room beside it, it drops under it */
+.sec-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.sec-head > h2 {
+  flex: none;
+  max-width: 100%;
+}
+
+/* forward board: the verdict it has today, and the one it was enrolled under */
+.fwp-rejudged {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.fwp-pending {
+  color: var(--muted);
+}
+
+/* ledger: sort, search key hint */
+.ledger-tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lsort-pick {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+.lsort-pick select {
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+}
+.lsearch-wrap {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+}
+.lsearch-key {
+  display: none;
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 15px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lsearch-key {
+    display: block;
+  }
+  .lsearch {
+    padding-right: 24px;
+    width: 244px;
+  }
+  .lsearch-wrap:focus-within .lsearch-key,
+  .lsearch:not(:placeholder-shown) + .lsearch-key {
+    display: none;
+  }
+}
+.lsort {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+.num > .lsort {
+  /* the arrow sits before the label so right-aligned labels stay flush with their numbers */
+  flex-direction: row-reverse;
+}
+.lsort i {
+  font-style: normal;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.lsort.on {
+  color: var(--text);
+}
+.lsort.on i,
+.lsort:focus-visible i {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .lsort:hover {
+    color: var(--text-2);
+  }
+  .lsort:not(.on):hover i {
+    opacity: 0.6;
+  }
+}
+.lrow-empty .text-btn {
+  margin-left: 4px;
+}
+@media (max-width: 640px) {
+  .lsort-pick {
+    display: inline-flex;
+  }
+  .ledger-tools {
+    width: 100%;
+    gap: 14px;
+  }
+  .lsearch-wrap {
+    flex: 1;
+    min-width: 160px;
+  }
+  .lsearch-wrap .lsearch {
+    width: 100%;
+  }
+}
+@media print {
+  .ledger-tools,
+  .lsearch-key {
+    display: none !important;
+  }
+}
+
+/* ================================================================ chamber v13: lighter, steadier, even rows */
+
+/* the idle heartbeat and the translate scene's courier dot travel by transform, which the compositor runs:
+   no layout on every frame, and no layout-shift entries. Without container units they keep the old path. */
+@supports (width: 1cqw) {
+  .rail-heartbeat {
+    container-type: inline-size;
+  }
+  .rail-heartbeat-dot {
+    animation-name: rail-drift-x;
+  }
+  .sc-tr-link {
+    container-type: inline-size;
+  }
+  .sc-tr-dot {
+    animation-name: tr-drift-x;
+  }
+}
+
+@keyframes rail-drift-x {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100cqw);
+    opacity: 0;
+  }
+}
+
+@keyframes tr-drift-x {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100cqw - 12px));
+    opacity: 0;
+  }
+}
+
+/* the example chips keep their line before the examples arrive, so nothing below moves when they do */
+.launch-specimens {
+  min-height: 25px;
+}
+
+/* on phones the chips are one swipeable line: the editor stays near the top, whatever the number of examples */
+@media (max-width: 640px) {
+  .launch-specimens {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    min-height: 33px;
+    margin: -4px -16px -4px 0;
+    padding: 4px 36px 4px 0;
+    scroll-padding-inline: 0 36px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .launch-specimens::-webkit-scrollbar {
+    display: none;
+  }
+  /* a chip with keyboard focus is never left under the fade */
+  .launch-specimens:has(.specimen:focus-visible) {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .launch-specimens > * {
+    flex: none;
+  }
+  .specimen {
+    white-space: nowrap;
+  }
+}
+
+/* the docket holds its place until its first answer; each row reads "name · market", the name gives way first */
+.docket-pending {
+  visibility: hidden;
+}
+.docket-preview {
+  display: flex;
+}
+.docket-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.docket-mkt {
+  flex: none;
+  white-space: pre;
+  color: var(--faint);
+}
+.docket-row:hover .docket-mkt {
+  color: var(--muted);
+}
+
+/* gate vitals: each card shares the strip's rows, so labels, values, bars and thresholds line up even when a
+   label wraps to two lines */
+@supports (grid-template-rows: subgrid) {
+  .vitals > .vit {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 8px;
+    align-content: start;
+  }
+}
+
+/* instruments: in four columns the longest label wraps, so every label keeps two lines and the big figures
+   share a baseline */
+@media (min-width: 1101px) {
+  .inst-cell > .micro:first-child {
+    min-height: 3em;
+  }
+}
+
+/* forward table: short units never break, and no cell ends on a single word */
+.fwp-tbl .nowrap {
+  white-space: nowrap;
+}
+.fwp-tbl td {
+  text-wrap: pretty;
+}
+.fwp-tbl td[data-label="vs its backtest"] {
+  text-wrap: balance;
+}
+
+/* page kickers balance their lines instead of leaving one word behind (set on the head block, so the inline
+   kicker keeps its line box and the title does not move) */
+.ledger-head > div {
+  text-wrap: balance;
+}
+
+/* the loading shell in index.html: the real header, and after a beat a quiet line, until the app mounts */
+.boot-main {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 60vh;
+}
+.boot-note {
+  margin: 0;
+  color: var(--faint);
+  opacity: 0;
+  animation: boot-in 0.6s ease 0.3s forwards;
+}
+.boot-note::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--blue-2);
+  vertical-align: middle;
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+.boot-noscript {
+  margin: 0;
+  max-width: 36ch;
+  color: var(--text-2);
+  text-align: center;
+  line-height: 1.6;
+}
+@keyframes boot-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ================================================================ chamber v14: aligned edge figures */
+
+/* label, value and sub share three rows across the row's cells (subgrid), so values line up even when one
+   label wraps to two lines; browsers without subgrid keep the flex-column cells */
+@supports (grid-template-rows: subgrid) {
+  .ep-row {
+    grid-template-rows: repeat(3, auto);
+    row-gap: 0;
+  }
+  .ep-row > .ep-cell {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 3px;
+    align-content: start;
   }
 }

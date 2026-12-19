@@ -123,6 +123,12 @@ export function fmtInt(v: number | null | undefined): string {
   return Math.round(v).toLocaleString("en-US");
 }
 
+/** Colour class for a figure that means gain or loss: green above zero, red below, neutral at exactly zero. */
+export function signTone(v: number | null | undefined): "" | "good" | "bad" {
+  const x = v ?? 0;
+  return x > 0 ? "good" : x < 0 ? "bad" : "";
+}
+
 export function fmtSignedPct(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
   const s = (v * 100).toFixed(digits);

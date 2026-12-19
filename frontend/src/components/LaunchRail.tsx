@@ -327,6 +327,8 @@ export function LaunchRail({
           }}
           wrap="off"
           spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
           rows={expanded ? Math.min(14, Math.max(6, lines)) : 1}
           placeholder="Paste a strategy, or describe the rule…"
           aria-label="Strategy source"
@@ -458,6 +460,7 @@ export function LaunchRail({
                   <span className="micro">fee</span>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     max={100}
                     value={form.fee_bps}
@@ -468,6 +471,7 @@ export function LaunchRail({
                   <span className="micro">slip</span>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     max={100}
                     value={form.slippage_bps}
