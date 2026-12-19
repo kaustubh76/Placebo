@@ -18,8 +18,8 @@ export type GateOutcome =
   | "skipped"
   | "decided";
 
-/** The report this page may draw a phase's own output from: the final report, or — for demo and
- *  replay — the report the script will end with. */
+/** The report this page may draw a phase's own output from: the final report, or — for a replay —
+ *  the report the script will end with. */
 export function known(run: TrialRun): TrialReport | null {
   return run.report ?? run.preview;
 }

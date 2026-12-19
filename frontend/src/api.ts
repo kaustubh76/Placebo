@@ -9,6 +9,7 @@ import type {
   JobInfo,
   LibraryData,
   ScoreboardData,
+  ShowcaseRun,
   TrialDetail,
   TrialListItem,
   TrialSpec,
@@ -304,4 +305,10 @@ export async function getRecordedEvents(id: string): Promise<RecordedEvent[]> {
     }
   }
   return out.sort((a, b) => a.seq - b.seq);
+}
+
+/** Real verdicts for the home page: one stored run per verdict, replayed from its own events. */
+export async function getShowcase(): Promise<ShowcaseRun[]> {
+  const data = await request<{ runs: ShowcaseRun[] }>("/api/showcase");
+  return Array.isArray(data.runs) ? data.runs : [];
 }

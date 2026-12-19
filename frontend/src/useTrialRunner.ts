@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createTrial, getRecordedEvents, getTrial, listTrials } from "./api";
-import { buildDemo, type DemoEvent, type DemoKind } from "./demo";
 import { phasesFromReport } from "./flow";
-import { compressRecording } from "./replay";
+import { compressRecording, type ScriptEvent } from "./replay";
 import { applyEvent, initialRun, verdictFromReport, type TrialRun } from "./trialState";
 import type { TrialReport, TrialSpec } from "./types";
 
@@ -36,11 +35,10 @@ function sleep(ms: number) {
 export interface TrialRunner {
   run: TrialRun;
   startLive: (spec: TrialSpec) => Promise<void>;
-  runDemo: (kind: DemoKind) => void;
   attach: (trialId: string, opts?: { onlyIfRunning?: boolean }) => Promise<void>;
   /** Watch a finished trial again: its recorded events, compressed, through the same stage. */
   replay: (trialId: string) => Promise<void>;
-  /** Demo / replay only: jump straight to the dossier. */
+  /** Replay only: jump straight to the dossier. */
   skip: () => void;
   reset: () => void;
 }
@@ -261,7 +259,7 @@ export function useTrialRunner(): TrialRunner {
   );
 
   /** Play timed events through the reducer; the stored report is attached at the verdict. */
-  const playScript = useCallback((events: DemoEvent[], report: TrialReport, token: number) => {
+  const playScript = useCallback((events: ScriptEvent[], report: TrialReport, token: number) => {
     pendingReport.current = report;
     for (const ev of events) {
       const t = window.setTimeout(() => {
@@ -278,26 +276,6 @@ export function useTrialRunner(): TrialRunner {
       timersRef.current.push(t);
     }
   }, []);
-
-  const runDemo = useCallback(
-    (kind: DemoKind) => {
-      clearTimers();
-      closeStream();
-      const token = ++tokenRef.current;
-      const script = buildDemo(kind);
-      setRun({
-        ...initialRun(),
-        mode: "demo",
-        trialId: script.report.trial_id ?? `demo-${kind}`,
-        status: "running",
-        startedAt: Date.now(),
-        connection: "open",
-        preview: script.report,
-      });
-      playScript(script.events, script.report, token);
-    },
-    [clearTimers, closeStream, playScript],
-  );
 
   const replay = useCallback(
     async (trialId: string) => {
@@ -358,7 +336,7 @@ export function useTrialRunner(): TrialRunner {
     if (!report) return;
     clearTimers();
     pendingReport.current = null;
-    setRun((r) => (r.mode === "demo" || r.mode === "replay" ? restoredRun(r, report) : r));
+    setRun((r) => (r.mode === "replay" ? restoredRun(r, report) : r));
   }, [clearTimers]);
 
   const attach = useCallback(
@@ -448,7 +426,7 @@ export function useTrialRunner(): TrialRunner {
     setRun(initialRun());
   }, [clearTimers, closeStream]);
 
-  return { run, startLive, runDemo, attach, replay, skip, reset };
+  return { run, startLive, attach, replay, skip, reset };
 }
 
 export { ACTIVE_KEY };

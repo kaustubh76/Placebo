@@ -1,16 +1,33 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BOOT_TRANSLATION_OFF, getExamples, getHealth, knownExamples } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { BOOT_TRANSLATION_OFF, getExamples, getHealth, getShowcase, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
-import { exampleHook } from "../components/ClaimPanels";
+import { claimedValue, exampleHook } from "../components/ClaimPanels";
 import { DocketTicker } from "../components/DocketTicker";
 import { LaunchRail } from "../components/LaunchRail";
 import { Reveal } from "../components/motion/Motion";
-import { DEMO_KINDS, type DemoKind } from "../demo";
+import { VERDICT_META } from "../format";
 import { Link, navigate, useRoute } from "../router";
-import type { ClaimSpec, ExampleStrategy } from "../types";
+import type { ClaimSpec, ExampleStrategy, ShowcaseRun, VerdictCode } from "../types";
 import { ACTIVE_KEY, useTrialRunner } from "../useTrialRunner";
 
-const DEMO_SET = new Set(DEMO_KINDS.map((d) => d.kind));
+// Old preview links (/?demo=<kind>) open the real stored run of that verdict instead.
+const DEMO_LINKS: Record<string, VerdictCode> = {
+  approved: "APPROVED",
+  no_better: "NO_BETTER_THAN_PLACEBO",
+  failed_safety: "FAILED_SAFETY",
+  untrialable: "UNTRIALABLE",
+};
+
+const market = (asset: string, tf: string) => `${asset.replace(/USDT$/, "")} ${tf}`;
+
+/** "🟡 No better than placebo · 9/21 EMA crossover · BTC 1h · claimed +44.54%" — every part from the stored run. */
+function showcaseLabel(s: ShowcaseRun): string {
+  const meta = VERDICT_META[s.verdict];
+  const verdict = meta ? meta.short.charAt(0) + meta.short.slice(1).toLowerCase() : s.verdict;
+  const tail =
+    s.claim?.metric && s.claim.value != null ? `claimed ${claimedValue(s.claim.metric, s.claim.value)}` : s.diagnosis;
+  return [`${meta?.emoji ?? ""} ${verdict}`.trim(), s.name, market(s.asset, s.timeframe), tail].filter(Boolean).join(" · ");
+}
 
 function scrollTop() {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -19,7 +36,7 @@ function scrollTop() {
 
 export function TrialPage() {
   const runner = useTrialRunner();
-  const { run, startLive, runDemo, attach, replay, reset } = runner;
+  const { run, startLive, attach, replay, reset } = runner;
   const { query } = useRoute();
   const [examples, setExamples] = useState<ExampleStrategy[]>(knownExamples);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -30,6 +47,12 @@ export function TrialPage() {
   const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
   // known from the first paint when the backend wrote the boot flag into the page (hosted copies)
   const [translationOff, setTranslationOff] = useState(BOOT_TRANSLATION_OFF);
+  // real stored runs, one per verdict (null while loading)
+  const [showcase, setShowcase] = useState<ShowcaseRun[] | null>(null);
+  const [demoLink] = useState<VerdictCode | null>(() => {
+    const k = query.get("demo");
+    return k && Object.prototype.hasOwnProperty.call(DEMO_LINKS, k) ? DEMO_LINKS[k] : null;
+  });
   const booted = useRef(false);
 
   useEffect(() => {
@@ -39,6 +62,9 @@ export function TrialPage() {
     getHealth()
       .then((h) => setTranslationOff(h.translation === false))
       .catch(() => undefined);
+    getShowcase()
+      .then(setShowcase)
+      .catch(() => setShowcase([]));
   }, []);
 
   // A server that cannot translate offers strategy-language examples that run live, and opens the
@@ -64,19 +90,19 @@ export function TrialPage() {
     // recorded changes only when the example list arrives
   }, [preselect, recorded.length]);
 
-  // /?demo=<kind> on arrival starts the preview before the first paint, so the idle hero never
-  // flashes and is then replaced by the stage
-  useLayoutEffect(() => {
-    if (booted.current) return;
-    const demo = query.get("demo");
-    if (demo && DEMO_SET.has(demo as DemoKind)) {
-      booted.current = true;
-      runDemo(demo as DemoKind);
-    }
-  }, [query, runDemo]);
+  // /?demo=<kind> (old preview links): replay the real stored run of that verdict once the list
+  // arrives; with none on this server, stay on the home page
+  const openedDemoLink = useRef(false);
+  useEffect(() => {
+    if (!demoLink || openedDemoLink.current || showcase === null) return;
+    openedDemoLink.current = true;
+    navigate("/", { replace: true, keepScroll: true });
+    const hit = showcase.find((s) => s.verdict === demoLink);
+    if (hit) openRecorded(hit.trial_id);
+  }, [demoLink, showcase]);
 
   useEffect(() => {
-    if (booted.current) return;
+    if (booted.current || demoLink) return;
     booted.current = true;
     try {
       const saved = localStorage.getItem(ACTIVE_KEY);
@@ -84,17 +110,12 @@ export function TrialPage() {
     } catch {
       /* storage unavailable */
     }
-  }, [attach]);
+  }, [attach, demoLink]);
 
   useEffect(() => {
     if (run.status === "done" || run.status === "failed") setRefreshKey((k) => k + 1);
   }, [run.status]);
 
-  const handleDemo = (kind: DemoKind) => {
-    scrollTop();
-    runDemo(kind);
-    navigate(`/?demo=${kind}`, { replace: true, keepScroll: true });
-  };
   const backToIdle = () => {
     reset();
     navigate("/", { replace: true, keepScroll: true });
@@ -107,7 +128,7 @@ export function TrialPage() {
       source={lastSource}
       claim={lastClaim}
       onNew={backToIdle}
-      onExitDemo={backToIdle}
+      onExitReplay={backToIdle}
       onReplay={(id) => {
         scrollTop();
         void replay(id);
@@ -209,14 +230,26 @@ export function TrialPage() {
               </Link>
             </p>
             <DocketTicker refreshKey={refreshKey} />
-            <div className="demo-row">
-              <span className="micro">preview states · no model calls</span>
-              {DEMO_KINDS.map((d) => (
-                <button key={d.kind} type="button" className="demo-link" onClick={() => handleDemo(d.kind)}>
-                  {d.label}
-                </button>
-              ))}
-            </div>
+            {/* real verdicts: stored runs replayed from their own events (nothing synthetic); a
+                verdict with no real run on this server is simply absent */}
+            {(showcase === null || showcase.length > 0) && (
+              <div className="demo-row showcase-row" role="group" aria-label="Real verdicts, recorded runs" aria-busy={showcase === null}>
+                <span className="micro">real verdicts · recorded runs, sped up</span>
+                {showcase === null
+                  ? [230, 270, 210].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)
+                  : showcase.map((s) => (
+                      <button
+                        key={s.trial_id}
+                        type="button"
+                        className="demo-link"
+                        title={`${s.headline ?? s.diagnosis ?? ""} · trial ${s.trial_id}`.replace(/^ · /, "")}
+                        onClick={() => openRecorded(s.trial_id)}
+                      >
+                        {showcaseLabel(s)}
+                      </button>
+                    ))}
+              </div>
+            )}
           </>
         ),
       }}

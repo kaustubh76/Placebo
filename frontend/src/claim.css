@@ -112,11 +112,6 @@
   margin: 10px 0 0;
   max-width: 82ch;
 }
-.cl-demo {
-  border-left: 2px solid var(--line);
-  padding-left: 12px;
-  margin: 0 0 14px;
-}
 .cl-window,
 .cl-wait {
   margin: 0 0 8px;
@@ -494,4 +489,29 @@
 }
 .cl-go:hover:not(:disabled) {
   background: #3563c8;
+}
+
+/* home: real verdicts (stored runs, replayed). Each label is a full sentence of facts, so the row is
+   a short list: the caption, then one run per line, at every width. */
+.demo-row.showcase-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.showcase-row > .micro {
+  margin-bottom: 4px;
+}
+.showcase-row .specimen-skel {
+  height: 21px;
+}
+.showcase-row .demo-link {
+  text-align: left;
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  .demo-row.showcase-row {
+    display: flex;
+    gap: 6px;
+  }
 }

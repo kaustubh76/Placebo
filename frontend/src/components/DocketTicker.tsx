@@ -22,7 +22,7 @@ function isRunning(t: TrialListItem): boolean {
   return t.status === "queued" || t.status === "running";
 }
 
-/** Five empty rows with the real row metrics, so the demo row and footer below never move when it fills. */
+/** Five empty rows with the real row metrics, so the verdict row and footer below never move when it fills. */
 function DocketPlaceholder() {
   return (
     <div className="docket docket-pending" aria-hidden="true">
@@ -67,7 +67,7 @@ export function DocketTicker({ refreshKey }: { refreshKey: number }) {
       if (!Array.isArray(rows)) return;
       setItems(rows);
       // the scoreboard knows each public rule file's family name; fetch it only for rows not yet looked up
-      const missing = rows.filter((t) => isRuleFile(t) && !isRunning(t) && !looked.current.has(t.id));
+      const missing = rows.filter((t) => isRuleFile(t) && !t.name && !isRunning(t) && !looked.current.has(t.id));
       if (missing.length === 0) return;
       for (const t of missing) looked.current.add(t.id);
       try {
@@ -104,7 +104,9 @@ export function DocketTicker({ refreshKey }: { refreshKey: number }) {
               />
               <span className="docket-preview">
                 <span className="docket-name">
-                  {running ? "trial in progress…" : isRuleFile(t) ? (families[t.id] ?? "rule file") : cleanPreview(t.preview)}
+                  {running
+                    ? "trial in progress…"
+                    : t.name || (isRuleFile(t) ? (families[t.id] ?? "rule file") : cleanPreview(t.preview))}
                 </span>
                 {market(t) && <span className="docket-mkt"> · {market(t)}</span>}
               </span>

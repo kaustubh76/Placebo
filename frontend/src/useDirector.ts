@@ -24,7 +24,7 @@ export const DWELL: Record<PhaseName, number> = {
   diagnose: 2200,
   verdict: 0,
 };
-/** A gate's beat, lengthened when the scene has real content to read (demo / replay know the
+/** A gate's beat, lengthened when the scene has real content to read (a replay knows the
  *  translation, the assumptions and the nulls up front; live runs show them in the dossier). */
 export function dwellFor(phase: PhaseName, preview: TrialReport | null): number {
   let d = DWELL[phase];

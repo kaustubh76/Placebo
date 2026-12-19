@@ -16,10 +16,9 @@ export function LogoMark({ size = 22 }: { size?: number }) {
 }
 
 export function Shell() {
-  const { path, query } = useRoute();
+  const { path } = useRoute();
   const [health, setHealth] = useState<HealthData | null>(null);
   const [offline, setOffline] = useState(false);
-  const demo = query.get("demo");
 
   usePoll(
     (signal) =>
@@ -55,7 +54,6 @@ export function Shell() {
         ))}
       </nav>
       <div className="strip-right">
-        {demo && <span className="demo-pill">demo</span>}
         <Link
           to="/system"
           className={`strip-status ${offline ? "off" : health?.sandbox_available === false ? "warn" : ""}`}

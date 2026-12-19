@@ -676,6 +676,8 @@ export interface TrialListItem {
   duration_ms: number | null;
   public: boolean;
   preview: string;
+  /** the example / library / Pine title when the source names itself (backend/naming.py) */
+  name?: string | null;
 }
 
 export interface ExampleStrategy {
@@ -970,4 +972,18 @@ export interface ClaimCheck {
   transplant?: TransplantInfo;
   honest_n?: HonestN | null;
   disclaimer?: string;
+}
+
+/** GET /api/showcase: one real stored run per verdict (protocol v2+, replayable), never synthetic. */
+export interface ShowcaseRun {
+  trial_id: string;
+  verdict: VerdictCode;
+  label: string | null;
+  name: string;
+  asset: string;
+  timeframe: string;
+  created_at: string;
+  diagnosis: string | null;
+  headline: string | null;
+  claim: { metric: ClaimMetric; value: number | null } | null;
 }

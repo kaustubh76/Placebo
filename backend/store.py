@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from backend import config
+from backend.naming import strategy_name
 
 _lock = threading.Lock()
 
@@ -413,6 +414,8 @@ def list_trials(limit: int = 50, public_only: bool = False) -> list[dict]:
             "verdict": v or None, "verdict_label": v.replace("_", " ").title() if v else None,
             "rank": r["rank"], "of": r["of"], "duration_ms": r["duration_ms"],
             "public": bool(r["public"]), "preview": preview,
+            # the example / library / Pine title, when the source names itself (else the preview)
+            "name": strategy_name(r["source"]),
         })
     return out
 

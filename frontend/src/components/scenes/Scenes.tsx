@@ -474,7 +474,7 @@ export function PlaceboScene({ p, run }: SceneProps) {
 
 // ------------------------------------------------------------------ random null
 
-/** Backtest & random null. With the run's own nulls in hand (demo / replay / dossier) the real
+/** Backtest & random null. With the run's own nulls in hand (replay / dossier) the real
  *  256 random-entry Sharpes are drawn and the candidate sits at its true position. Live, the
  *  nulls are not streamed: the bell is illustrative and the candidate is a ghost until the verdict. */
 export function NullScene({ p, run }: SceneProps) {
@@ -730,7 +730,7 @@ interface Criterion {
 const short = (asset: string) => asset.replace("USDT", "");
 
 /** The seven measurements the diagnosis runs (backend/pipeline.py `_diagnose`), each with the
- *  number it produced — shown only when the report is known (demo, replay, peek). */
+ *  number it produced — shown only when the report is known (replay, peek). */
 const DIAG_CHECKS: { key: string; label: string; result: (e: EdgeReport) => string | null }[] = [
   {
     key: "costs",

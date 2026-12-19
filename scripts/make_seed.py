@@ -26,14 +26,9 @@ SECRET_PATTERNS = [
 
 
 def corpus_sources() -> set[str]:
-    out = set()
-    for p in (ROOT / "trials" / "corpus").rglob("*"):
-        if p.is_file() and p.suffix != ".json":
-            try:
-                out.add(p.read_text(encoding="utf-8").strip())
-            except (OSError, UnicodeDecodeError):
-                pass
-    return out
+    """Strategy sources that ship in trials/corpus (shared with the home page's verdict row)."""
+    from backend.showcase import repo_sources
+    return repo_sources(ROOT / "trials" / "corpus")
 
 
 def build(out_dir: Path, db: Path, klines: Path) -> dict:

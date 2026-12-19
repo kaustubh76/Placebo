@@ -629,6 +629,15 @@ def _examples_without_translation(examples: list[dict]) -> list[dict]:
     return out
 
 
+@app.get("/api/showcase")
+async def showcase():
+    """One real stored run per verdict (protocol v2+, replayable), for the home page's verdict row."""
+    from backend.pipeline import EVAL_POOL
+    from backend.showcase import showcase as real_runs
+    items = await asyncio.get_running_loop().run_in_executor(EVAL_POOL, real_runs)
+    return JSONResponse({"runs": items})
+
+
 @app.get("/api/scoreboard")
 async def scoreboard():
     return JSONResponse(store.scoreboard())
@@ -771,7 +780,8 @@ def _boot_flags() -> str:
     """First-paint facts the frontend would otherwise learn only after /api/health or /api/examples
     return: a hosted copy can show its note and its honest launch hint from the first paint, and the
     launcher only reserves a "from the feed" row when there will be feed examples to fill it."""
-    feed = 1 if any((e.get("claim") or {}).get("metric") for e in _examples_list()) else 0
+    # only examples the launcher shows live fill the feed row: a recorded run opens from the note instead
+    feed = 1 if any((e.get("claim") or {}).get("metric") and not e.get("recorded_trial_id") for e in _examples_list()) else 0
     return (
         f"<script>window.PLACEBO_HOSTED={1 if config.HOSTED else 0};"
         f"window.PLACEBO_TRANSLATION_OFF={0 if translation_available() else 1};"
