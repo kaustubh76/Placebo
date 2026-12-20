@@ -118,6 +118,7 @@ export function TrialPeekBody({ id }: { id: string }) {
             nulls={rep.random_null?.sharpes ?? null}
             height={150}
             showHead={false}
+            scores={pl.scores ?? null}
           />
         </section>
       )}

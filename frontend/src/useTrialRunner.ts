@@ -41,6 +41,24 @@ export interface TrialRunner {
   /** Replay only: jump straight to the dossier. */
   skip: () => void;
   reset: () => void;
+  /** Replay only: the transport (null when no replay is playing). */
+  transport: { paused: boolean; speed: number } | null;
+  pause: () => void;
+  resume: () => void;
+  setSpeed: (speed: number) => void;
+}
+
+interface Script {
+  events: ScriptEvent[];
+  report: TrialReport;
+  token: number;
+  /** index of the next event to fire */
+  next: number;
+  /** script position (ms) at `origin` (performance.now) */
+  pos: number;
+  origin: number;
+  speed: number;
+  paused: boolean;
 }
 
 /** A finished run straight from its stored report: no events to play, dossier immediately. */
@@ -63,6 +81,9 @@ export function useTrialRunner(): TrialRunner {
   const [run, setRun] = useState<TrialRun>(initialRun);
   const esRef = useRef<EventSource | null>(null);
   const timersRef = useRef<number[]>([]);
+  // the replay being played (its events, where it is, at what speed) and what the transport shows
+  const scriptRef = useRef<Script | null>(null);
+  const [transport, setTransport] = useState<{ paused: boolean; speed: number } | null>(null);
   const tokenRef = useRef(0);
   const closedByUs = useRef(false);
   const pendingReport = useRef<TrialReport | null>(null);
@@ -74,6 +95,11 @@ export function useTrialRunner(): TrialRunner {
   const clearTimers = useCallback(() => {
     for (const t of timersRef.current) window.clearTimeout(t);
     timersRef.current = [];
+    // a cleared replay has no transport
+    if (scriptRef.current) {
+      scriptRef.current = null;
+      setTransport(null);
+    }
   }, []);
 
   const closeStream = useCallback(() => {
@@ -258,24 +284,78 @@ export function useTrialRunner(): TrialRunner {
     [clearTimers, closeStream, openStream],
   );
 
-  /** Play timed events through the reducer; the stored report is attached at the verdict. */
-  const playScript = useCallback((events: ScriptEvent[], report: TrialReport, token: number) => {
-    pendingReport.current = report;
-    for (const ev of events) {
+  // ---- the replay transport: the remaining events are rescheduled on pause, resume and speed changes
+
+  const schedule = useCallback(() => {
+    const s = scriptRef.current;
+    if (!s) return;
+    for (const t of timersRef.current) window.clearTimeout(t);
+    timersRef.current = [];
+    s.origin = performance.now();
+    for (let k = s.next; k < s.events.length; k++) {
+      const ev = s.events[k];
+      const delay = Math.max(0, (ev.at - s.pos) / s.speed);
       const t = window.setTimeout(() => {
-        if (token !== tokenRef.current) return;
+        if (s.token !== tokenRef.current || scriptRef.current !== s) return;
+        s.next = k + 1;
         setRun((r) => {
           const next = applyEvent(r, ev.type, ev.payload);
           if (ev.type === "verdict") {
             pendingReport.current = null;
-            return { ...next, report, reportLoading: false, connection: "closed" };
+            return { ...next, report: s.report, reportLoading: false, connection: "closed" };
           }
           return next;
         });
-      }, ev.at);
+        if (s.next >= s.events.length) {
+          scriptRef.current = null;
+          setTransport(null);
+        }
+      }, delay);
       timersRef.current.push(t);
     }
   }, []);
+
+  /** Play timed events through the reducer; the stored report is attached at the verdict. */
+  const playScript = useCallback(
+    (events: ScriptEvent[], report: TrialReport, token: number) => {
+      pendingReport.current = report;
+      scriptRef.current = { events, report, token, next: 0, pos: 0, origin: performance.now(), speed: 1, paused: false };
+      setTransport({ paused: false, speed: 1 });
+      schedule();
+    },
+    [schedule],
+  );
+
+  const position = (s: Script) => (s.paused ? s.pos : s.pos + (performance.now() - s.origin) * s.speed);
+  const pause = useCallback(() => {
+    const s = scriptRef.current;
+    if (!s || s.paused) return;
+    s.pos = position(s);
+    s.paused = true;
+    for (const t of timersRef.current) window.clearTimeout(t);
+    timersRef.current = [];
+    setTransport({ paused: true, speed: s.speed });
+  }, []);
+  const resume = useCallback(() => {
+    const s = scriptRef.current;
+    if (!s || !s.paused) return;
+    s.paused = false;
+    schedule();
+    setTransport({ paused: false, speed: s.speed });
+  }, [schedule]);
+  const setSpeed = useCallback(
+    (speed: number) => {
+      const s = scriptRef.current;
+      if (!s || speed <= 0) return;
+      if (!s.paused) {
+        s.pos = position(s);
+        s.speed = speed;
+        schedule();
+      } else s.speed = speed;
+      setTransport({ paused: s.paused, speed });
+    },
+    [schedule],
+  );
 
   const replay = useCallback(
     async (trialId: string) => {
@@ -426,7 +506,7 @@ export function useTrialRunner(): TrialRunner {
     setRun(initialRun());
   }, [clearTimers, closeStream]);
 
-  return { run, startLive, attach, replay, skip, reset };
+  return { run, startLive, attach, replay, skip, reset, transport, pause, resume, setSpeed };
 }
 
 export { ACTIVE_KEY };

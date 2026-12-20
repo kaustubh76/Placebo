@@ -1,6 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { buildHistogram, fmtInt, fmtNum } from "../format";
+import { buildHistogram, fmtInt, fmtNum, fmtSignedPct } from "../format";
+import type { PlaceboScore } from "../types";
+import { Popover } from "../ui/Popover";
 
 function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
@@ -31,6 +34,8 @@ interface Props {
   nulls?: number[] | null;
   /** Live: the distinct sibling count once the placebo phase is done (duplicates removed). */
   final?: number;
+  /** The look-alikes behind the bars: when given, each bin is a button that lists the ones inside it. */
+  scores?: PlaceboScore[] | null;
 }
 
 export function PlaceboHistogram({
@@ -44,8 +49,23 @@ export function PlaceboHistogram({
   showHead = true,
   nulls = null,
   final,
+  scores = null,
 }: Props) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
+  const [focusBin, setFocusBin] = useState(0);
+  const [showNulls, setShowNulls] = useState(true);
+  const pinAnchor = useRef<HTMLElement | null>(null);
+  // bins are picked with a pointer or the keyboard where they are wide enough to aim at
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.matchMedia("(min-width: 700px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 700px)");
+    const on = () => setWide(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  scores = wide ? scores : null;
+  const colRefs = useRef<Array<HTMLDivElement | null>>([]);
   const rangeRef = useRef<[number, number] | null>(null);
   const reduce = useReducedMotion();
 
@@ -195,12 +215,50 @@ export function PlaceboHistogram({
               {model.bins.map((b, i) => {
                 const h = b.count === 0 ? 0 : Math.max(2.5, (b.count / maxCount) * 100);
                 const ahead = candidate !== null && b.lo >= candidate;
+                const pick = scores && b.count > 0;
                 return (
                   <div
                     key={i}
-                    className={`hx-col ${hovered === i ? "hover" : ""} ${ahead ? "ahead" : ""}`}
+                    ref={(el) => {
+                      colRefs.current[i] = el;
+                    }}
+                    className={`hx-col ${hovered === i ? "hover" : ""} ${ahead ? "ahead" : ""} ${pick ? "pick" : ""} ${pinned === i ? "pinned" : ""}`}
                     onMouseEnter={() => setHovered(i)}
                     onMouseLeave={() => setHovered(null)}
+                    {...(scores
+                      ? {
+                          role: "button",
+                          tabIndex: i === focusBin ? 0 : -1,
+                          "aria-label": `${b.count} look-alike${b.count === 1 ? "" : "s"} with Sharpe ${fmtNum(b.lo, 2)} to ${fmtNum(b.hi, 2)}${b.count ? ": list them" : ""}`,
+                          onFocus: () => {
+                            setFocusBin(i);
+                            setHovered(i);
+                          },
+                          onBlur: () => setHovered(null),
+                          onClick: (e: MouseEvent<HTMLDivElement>) => {
+                            if (!b.count) return;
+                            pinAnchor.current = e.currentTarget;
+                            setPinned(pinned === i ? null : i);
+                          },
+                          onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+                            const n = model.bins.length;
+                            let j = -1;
+                            if (e.key === "ArrowRight") j = Math.min(n - 1, i + 1);
+                            else if (e.key === "ArrowLeft") j = Math.max(0, i - 1);
+                            else if (e.key === "Home") j = 0;
+                            else if (e.key === "End") j = n - 1;
+                            else if ((e.key === "Enter" || e.key === " ") && b.count) {
+                              e.preventDefault();
+                              pinAnchor.current = e.currentTarget;
+                              setPinned(pinned === i ? null : i);
+                              return;
+                            } else return;
+                            e.preventDefault();
+                            setFocusBin(j);
+                            colRefs.current[j]?.focus();
+                          },
+                        }
+                      : {})}
                   >
                     <motion.div
                       className={`hx-bar ${b.count > 0 ? "has" : ""}`}
@@ -226,7 +284,7 @@ export function PlaceboHistogram({
                 );
               })}
             </div>
-            {model.nullCounts && (
+            {model.nullCounts && showNulls && (
               <svg className="hx-null" viewBox={`0 0 ${model.bins.length} 100`} preserveAspectRatio="none" aria-hidden="true">
                 <path
                   d={(() => {
@@ -273,7 +331,15 @@ export function PlaceboHistogram({
           {model.nullCounts && (
             <div className="hx-legend micro">
               <span><i className="lg-bar" /> AI look-alikes ({fmtInt(scored)})</span>
-              <span><i className="lg-null" /> random timing, same exposure ({fmtInt(model.nullN)})</span>
+              <button
+                type="button"
+                className={`hx-lg-btn ${showNulls ? "" : "off"}`}
+                aria-pressed={showNulls}
+                data-tip={showNulls ? "Hide the random-timing outline" : "Show the random-timing outline"}
+                onClick={() => setShowNulls((v) => !v)}
+              >
+                <i className="lg-null" /> random timing, same exposure ({fmtInt(model.nullN)})
+              </button>
               <span><i className="lg-p95" /> E1 bar: beat 95% of random timing</span>
             </div>
           )}
@@ -296,6 +362,49 @@ export function PlaceboHistogram({
               )}
             </span>
           </div>
+          {scores && pinned !== null && model.bins[pinned] && (
+            <Popover
+              open
+              onClose={() => setPinned(null)}
+              anchor={pinAnchor}
+              label="Look-alikes in this bar"
+              className="pop-info hx-pop"
+              align="center"
+            >
+              {(() => {
+                const b = model.bins[pinned];
+                const last = pinned === model.bins.length - 1;
+                const inBin = scores
+                  .filter((x) => Number.isFinite(x.sharpe) && x.sharpe >= b.lo && (last ? x.sharpe <= b.hi : x.sharpe < b.hi))
+                  .sort((x, y) => y.sharpe - x.sharpe);
+                return (
+                  <>
+                    <div className="pop-info-head">
+                      <span className="pop-kicker">
+                        {b.count} AI look-alike{b.count === 1 ? "" : "s"} · Sharpe {fmtNum(b.lo, 2)} → {fmtNum(b.hi, 2)}
+                      </span>
+                      <h3>{candidate !== null && b.lo >= candidate ? "They scored higher than your strategy" : "In this bar"}</h3>
+                    </div>
+                    <ol className="hx-pop-list">
+                      {inBin.slice(0, 12).map((x) => (
+                        <li key={x.i}>
+                          <span className="mono">#{x.i}</span>
+                          <span>
+                            Sharpe <b>{fmtNum(x.sharpe, 2)}</b>
+                          </span>
+                          <span>
+                            return <b>{fmtSignedPct(x.total_return, 0)}</b>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                    {inBin.length > 12 && <p className="hx-pop-more">and {inBin.length - 12} more</p>}
+                    <p className="hx-pop-foot">In-sample, annualised, after costs · ←/→ move between bars</p>
+                  </>
+                );
+              })()}
+            </Popover>
+          )}
         </div>
       )}
 

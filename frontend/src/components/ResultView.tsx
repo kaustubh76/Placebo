@@ -8,6 +8,7 @@ import { ClaimPanel, KillersPanel, filedClaim, useClaimCheck } from "./ClaimPane
 import { Chapter, Contents, Exhibit, ROMAN } from "./dossier/Chapters";
 import type { ChapterItem } from "./dossier/Chapters";
 import { DoctorPanel } from "./DoctorPanel";
+import { DossierDock } from "./dossier/Dock";
 import { DosagePanel } from "./DosagePanel";
 import { Disclosure } from "./Disclosure";
 import { Guard } from "./ErrorBoundary";
@@ -149,6 +150,7 @@ export function ResultView({
       className={`result paper sheet ${handoff ? "handoff" : ""}`}
       style={{ ["--vcolor" as string]: verdictColor(report.verdict?.code) }}
     >
+      <DossierDock trialId={trialId} report={report} onReplay={onReplay} canDoctor={canDoctor} canLive={canLive} />
       <div className="print-head" aria-hidden="true">
         <span className="micro">placebo · trial dossier · {trialId}</span>
         <span className="micro">{`${window.location.origin}/trial/${trialId}`}</span>
@@ -289,6 +291,7 @@ export function ResultView({
                       showHead={false}
                       height={250}
                       nulls={nulls}
+                      scores={report.placebo.scores ?? null}
                     />
                   </Guard>
                 </Exhibit>

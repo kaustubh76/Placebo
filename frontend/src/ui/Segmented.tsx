@@ -62,7 +62,7 @@ export function Segmented<V extends string>({
   const reduce = useReducedMotion();
   const { refs, onKeyDown, tabIndexOf } = useArrows(options, value, onChange);
   return (
-    <div className={cx("seg", `seg-${size}`, className)} role="radiogroup" aria-label={label}>
+    <div className={cx("useg", `useg-${size}`, className)} role="radiogroup" aria-label={label}>
       {options.map((o, i) => {
         const on = o.value === value;
         return (
@@ -76,7 +76,7 @@ export function Segmented<V extends string>({
             aria-checked={on}
             tabIndex={tabIndexOf(i)}
             disabled={o.disabled}
-            className={cx("seg-opt", on && "on")}
+            className={cx("useg-opt", on && "on")}
             data-tip={o.tip}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
@@ -84,13 +84,13 @@ export function Segmented<V extends string>({
             {on && (
               <motion.span
                 layoutId={`seg-${id}`}
-                className="seg-ind"
+                className="useg-ind"
                 transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }}
               />
             )}
-            {o.tone && <i className="seg-dot" style={{ background: o.tone }} aria-hidden="true" />}
-            <span className="seg-lb">{o.label}</span>
-            {o.count != null && <span className="seg-n">{o.count}</span>}
+            {o.tone && <i className="useg-dot" style={{ background: o.tone }} aria-hidden="true" />}
+            <span className="useg-lb">{o.label}</span>
+            {o.count != null && <span className="useg-n">{o.count}</span>}
           </button>
         );
       })}
