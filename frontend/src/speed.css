@@ -1284,7 +1284,7 @@ a.hm-btn {
   .sp-console-bar {
     flex-wrap: wrap;
   }
-  .sp-console-bar .seg {
+  .sp-console-bar .useg {
     max-width: 100%;
     overflow-x: auto;
   }

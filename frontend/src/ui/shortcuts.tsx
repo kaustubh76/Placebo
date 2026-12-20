@@ -130,7 +130,7 @@ export function ShortcutSheet() {
           />
           <motion.div
             ref={box}
-            className="sheet"
+            className="kbsheet"
             role="dialog"
             aria-modal="true"
             aria-label="Keyboard shortcuts"
@@ -141,17 +141,17 @@ export function ShortcutSheet() {
             exit={{ opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            <header className="sheet-head">
+            <header className="kbsheet-head">
               <h2>Keyboard shortcuts</h2>
               <Button variant="ghost" size="sm" iconOnly icon={<IconClose />} label="Close (Esc)" onClick={() => setOpen(false)} />
             </header>
-            <div className="sheet-grid">
+            <div className="kbsheet-grid">
               {SHEET.map((s) => (
-                <section key={s.title} className="sheet-sec">
+                <section key={s.title} className="kbsheet-sec">
                   <h3>{s.title}</h3>
                   <dl>
                     {s.rows.map(([keys, what]) => (
-                      <div key={what} className="sheet-row">
+                      <div key={what} className="kbsheet-row">
                         <dt>
                           {keys.map((k, i) => (
                             <Kbd key={i}>{k}</Kbd>

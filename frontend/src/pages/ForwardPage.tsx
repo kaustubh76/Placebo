@@ -233,7 +233,7 @@ export function ForwardPage() {
             </span>
             {data?.feed && (
               <span
-                className={`feed-chip ${feedOk ? "good" : "bad"}`}
+                className={`feedchip ${feedOk ? "good" : "bad"}`}
                 data-tip={`Binance public feed\n${fmtInt(data.feed.fetches)} fetches · ${fmtInt(data.feed.bars_added)} bars added · ${fmtInt(data.feed.errors)} errors${data.loop?.last_error ? `\nlast error: ${data.loop.last_error}` : ""}`}
               >
                 <i aria-hidden="true" />

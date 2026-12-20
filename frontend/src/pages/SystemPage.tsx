@@ -313,7 +313,7 @@ export function SystemPage() {
               <div className="mod-head-r">
                 {feed && (
                   <span
-                    className={`feed-chip ${feed.errors && !feed.last_ok ? "bad" : "good"}`}
+                    className={`feedchip ${feed.errors && !feed.last_ok ? "bad" : "good"}`}
                     data-tip={`Binance public feed\n${fmtInt(feed.fetches)} fetches · ${fmtInt(feed.bars_added)} bars added · ${fmtInt(feed.errors)} errors${fwd ? `\n${fmtInt(fwd.updates)} forward updates` : ""}`}
                   >
                     <i aria-hidden="true" />
