@@ -38,6 +38,7 @@ export function Shell() {
     { to: "/library", label: "Library", on: path.startsWith("/library") },
     { to: "/scoreboard", label: "Ledger", on: path.startsWith("/scoreboard") },
     { to: "/forward", label: "Forward", on: path.startsWith("/forward") },
+    { to: "/speed", label: "Speed", on: path.startsWith("/speed") },
     { to: "/system", label: "Instruments", on: path.startsWith("/system") },
   ];
 

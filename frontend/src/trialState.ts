@@ -62,6 +62,18 @@ export interface DiagnosisEvent {
   edge?: EdgeReport | null;
 }
 
+/** The look-alike phase's live pace (placebo_progress events; newer trials only). */
+export interface PlaceboPace {
+  done: number;
+  planned: number;
+  tokens: number;
+  in_flight: number;
+  elapsed_ms: number;
+  decode_tok_s: number | null;
+  ttft_ms: number | null;
+  final: boolean;
+}
+
 export interface TrialRun {
   mode: "idle" | "live" | "replay";
   /** True when a finished trial was loaded straight from storage (no events to play). */
@@ -77,6 +89,7 @@ export interface TrialRun {
   status: "idle" | "submitting" | "queued" | "running" | "done" | "failed";
   phases: Record<PhaseName, PhaseState>;
   siblings: SiblingPoint[];
+  pace?: PlaceboPace | null;
   candidateSharpe: number | null;
   liveRank: number | null;
   liveOf: number | null;
@@ -115,6 +128,7 @@ export function initialRun(): TrialRun {
     status: "idle",
     phases: freshPhases(),
     siblings: [],
+    pace: null,
     candidateSharpe: null,
     liveRank: null,
     liveOf: null,
@@ -168,6 +182,22 @@ export function applyEvent(state: TrialRun, type: string, payload: any, ts?: num
             error: payload.error ?? null,
             endedAt: now,
           },
+        },
+      };
+    }
+    case "placebo_progress": {
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+      return {
+        ...state,
+        pace: {
+          done: num(payload.done) ?? 0,
+          planned: num(payload.planned) ?? 0,
+          tokens: num(payload.tokens) ?? 0,
+          in_flight: num(payload.in_flight) ?? 0,
+          elapsed_ms: num(payload.elapsed_ms) ?? 0,
+          decode_tok_s: num(payload.decode_tok_s),
+          ttft_ms: num(payload.ttft_ms),
+          final: payload.final === true,
         },
       };
     }

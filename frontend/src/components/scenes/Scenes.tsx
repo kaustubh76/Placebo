@@ -17,6 +17,7 @@ import type { PhaseState, TrialRun } from "../../trialState";
 import type { EdgeReport } from "../../types";
 import { NumberTicker, PathDraw, seeded } from "../motion/Motion";
 import { PlaceboHistogram } from "../PlaceboHistogram";
+import { PaceStrip } from "../speed/PaceStrip";
 
 export interface SceneProps {
   p: PhaseState;
@@ -460,15 +461,18 @@ export function PlaceboScene({ p, run }: SceneProps) {
   const nDistinct = (p.summary as { n_distinct?: number } | null | undefined)?.n_distinct;
   const final = p.status === "done" && typeof nDistinct === "number" ? nDistinct : undefined;
   return (
-    <PlaceboHistogram
-      sharpes={run.siblings.map((s) => s.sharpe)}
-      candidate={run.candidateSharpe}
-      live
-      final={final}
-      rank={run.liveRank}
-      of={run.liveOf}
-      height={250}
-    />
+    <div className="sc-placebo">
+      <PlaceboHistogram
+        sharpes={run.siblings.map((s) => s.sharpe)}
+        candidate={run.candidateSharpe}
+        live
+        final={final}
+        rank={run.liveRank}
+        of={run.liveOf}
+        height={250}
+      />
+      <PaceStrip pace={run.pace} />
+    </div>
   );
 }
 

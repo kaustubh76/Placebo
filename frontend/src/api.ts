@@ -95,7 +95,7 @@ function detailSentence(detail: unknown): string | null {
   return null;
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, init);
