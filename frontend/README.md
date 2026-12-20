@@ -1,21 +1,27 @@
 # PLACEBO frontend — the chamber
 
 A motion-first UI for PLACEBO. One stage, three acts, and one rail that persists through all of
-them:
+them. The trial runs in a dark chamber (warm black, ivory type); every verdict is printed on paper
+(the dossier, the home page's exhibits, both share cards).
 
-1. **Idle**: a headline, the eight-gate flow rail with a travelling heartbeat, and a single
-   glass launch rail (specimen chips, expanding editor, settings popover, launch control). Below
-   it sit a quiet docket of recent trials and a row of real verdicts (stored runs, replayed).
+1. **Idle**: the public ledger's own headline ("N of M public trials ended no better than a
+   placebo", written into the page by the server so it is right at first paint), the eight-gate
+   flow rail with its monitor trace, and the launch rail (specimen chips, expanding editor,
+   settings popover, launch control). Below it the page tells how a trial works with three stored
+   trials as paper exhibits, lists the claims filed from posts, and closes on the ledger.
 2. **In session**: on launch the rail glides up and becomes the progress spine. The centre is a
    phase theatre: one gate at a time, each with its own motion graphic driven by real SSE events.
    These are the intake film strip, the time-travel checkpoint scan, source→language translation,
    fidelity traces snapping together, the streaming placebo histogram, the random-null bell, the
    threshold rails, and the verdict deliberation and stamp. Finished gates can be clicked for a
    second look while the run continues.
-3. **Verdict + dossier**: the stamp travels from the stage into the hero. Below it come the
-   explanation, a six-column vital strip (point at a number for its definition), the final
-   histogram, the model-speed race and an evidence accordion. The rail stays on top as the
-   trial record: hover a gate for its finding, click it to open its evidence.
+3. **Verdict + dossier**: the stamp travels from the stage onto a sheet of paper. The verdict at
+   a glance comes first (masthead with Replay / Share / Save PDF, the ink stamp and its case file,
+   the diagnosis, the claim strip, the explanation, the six gates as a scorecard), then chapters
+   with a sticky contents list: The claim (when filed with one), The case, Exhibits (numbered
+   figures with a takeaway and a method note), What next, The record. Secondary detail folds away;
+   printing opens every fold. The rail stays on top, in the chamber, as the trial record: hover a
+   gate for its finding, click it to open its evidence.
 
 ## The flow model (`flow.ts`, `useDirector.ts`)
 
@@ -90,15 +96,25 @@ npm run build
 cd frontend && npm run dev
 ```
 
-## Real verdict row (no synthetic data)
+## The home page's trials (no synthetic data)
 
-Under the docket, **real verdicts · recorded runs** lists one stored trial per verdict from
-`GET /api/showcase` (backend/showcase.py), each named from the run itself: verdict, strategy,
-market, and the post's claim or the diagnosis. A run qualifies only if it finished under protocol
-v2+, kept its event stream, and is public or a trial of a strategy that ships in `trials/corpus/`.
-An Untrialable caused by the server (sandbox timeout, no sandbox) never counts, and a verdict with
-no qualifying run is simply absent. Clicking replays the run's own recorded events; the mode line
-names the trial and the day it ran. Old `/?demo=<kind>` links open the real run of that verdict.
+Everything below the launcher comes from `GET /api/showcase` (backend/showcase.py), which returns
+`{runs, claims, totals}`, all read from stored reports:
+
+- **runs**: one stored trial per verdict, with its figures (rank, random and holdout percentiles,
+  gates, net return; for a safety failure the offending source line) and its real control-arm
+  distributions. A run qualifies only if it finished under protocol v2+, kept its event stream,
+  and is public or a trial of a strategy that ships in `trials/corpus/`. An Untrialable caused by
+  the server (sandbox timeout, no sandbox) never counts, and a verdict with no qualifying run is
+  simply absent. "Three trials from the ledger" prints them as paper exhibits: the claimed
+  No-better run's placebo group, the Approved run's six gates, the Failed-safety run's line.
+- **claims**: stored trials filed with a post's claim, one per strategy, for "Saw a backtest in a
+  post?".
+- **totals**: the public ledger's counts (`store.ledger_totals()`, the scoreboard's totals from
+  one grouped query). The same counts reach the hero at first paint as `window.PLACEBO_LEDGER`.
+
+Replay plays a run's own recorded events; the mode line names the trial and the day it ran. Old
+`/?demo=<kind>` links wait on an opening state, then replay the real run of that verdict.
 `scripts/record_examples.py` records fresh public runs of the examples on a running server.
 
 ## Behaviour worth knowing
@@ -145,7 +161,12 @@ src/
   prose.ts             explanation tidying + number/verdict emphasis
   motion.ts            easing, spring and variant tokens
   format.ts / hooks.ts formatting, typewriter, clock, toast bus
-  styles.css           the whole visual system
+  styles.css           the chamber's visual system (layered: v4…v17)
+  claim.css            claim on trial
+  theme.css            chamber theme: warm black, ivory type, the paper tokens
+  paper.css            `.paper` scope: chamber tokens redefined as paper and ink, the ink stamp
+  home.css             the home page: hero, exhibits, claims register, ledger
+  dossier.css          the dossier sheet, chapters, contents, exhibits, print
   fonts.css            self-hosted Instrument Serif + Geist / Geist Mono (latin), with
                        metric-matched local fallbacks so a font swap moves nothing
   components/
@@ -157,7 +178,9 @@ src/
     SessionStage.tsx   phase theatre, scene switch, gate peek
     scenes/Scenes.tsx  Intake, Safety, Translate, Fidelity, Placebo, Null, Stats, Verdict
     PlaceboHistogram.tsx  streaming / final histogram
-    ResultView.tsx     verdict hero + vitals + histogram + speed + evidence
+    ResultView.tsx     the dossier: verdict at a glance, then chapters
+    dossier/           Chapters (Chapter, Exhibit, Contents), ShareMenu, InkStamp
+    home/              HomeHero (ledger headline), HomeSections, PaperExhibit
     SpeedRace.tsx      Nexus Ultra-fast vs Claude, as a race
     Disclosure.tsx     quiet expand-in-place row (per-call speed numbers)
     VerdictHero.tsx / VitalStrip.tsx / Evidence.tsx / ReportPanels.tsx
