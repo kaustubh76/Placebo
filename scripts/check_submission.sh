@@ -95,6 +95,24 @@ print('ok' if h.get('status') == 'ok' and h.get('protocol_version') == 2.1 and d
 if [ "$live" = "ok" ]; then pass "$LIVE_URL is up (protocol 2.1, all market data present)"
 elif [ -z "$live" ] || [ "$live" = "down" ]; then fail "$LIVE_URL did not answer /api/health within 90 s"
 else fail "$LIVE_URL answers but is $live"; fi
+if [ "$live" = "ok" ]; then
+  speed=$(curl -s -m 30 "$LIVE_URL/api/speed" 2>/dev/null | "$PY" -c "
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print('down'); raise SystemExit
+b = d.get('benchmark') or {}
+u = (b.get('lanes') or {}).get('ultra') or {}
+s = (b.get('lanes') or {}).get('standard') or {}
+print('ok %s vs %s tok/s' % (u.get('decode_median_tok_s'), s.get('decode_median_tok_s'))
+      if u.get('decode_median_tok_s') and s.get('decode_median_tok_s') else 'no benchmark')
+" 2>/dev/null)
+  case "$speed" in
+    ok*) pass "/speed has the benchmark (${speed#ok })" ;;
+    *) fail "/api/speed: ${speed:-no answer}" ;;
+  esac
+fi
 
 section "Deadline"
 left=$("$PY" -c "

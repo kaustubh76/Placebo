@@ -6,7 +6,9 @@
 · Built for the Fireworks Ultra-fast Buildathon · Protocol [v2.1](PROTOCOL.md)
 
 **Live:** <https://placebo-trials.onrender.com>: a hosted copy that runs strategy-language trials
-([what it does and doesn't do](#hosted-copy)).
+([what it does and doesn't do](#hosted-copy)). **Speed:** [`/speed`](https://placebo-trials.onrender.com/speed)
+races Fireworks Ultra-fast against the same model on standard serving, live
+([measured figures](#speed-fireworks-ultra-fast-vs-standard-serving)).
 
 AI makes impressive backtests cheap. PLACEBO tells you whether a strategy's edge is real, or whether
 the same idea with random timing, or any of its AI-generated look-alikes, would have done just as well.
@@ -95,6 +97,41 @@ Then, on every finished trial:
 > **Disclaimer:** PLACEBO tests strategies. It does not recommend trades. Past performance does not
 > predict future results. Forward trials are paper only.
 
+## Speed: Fireworks Ultra-fast vs standard serving
+
+A trial cannot judge anything until an AI has written its look-alikes, so this one step waits on a model,
+up to 128 requests at once. `/speed` puts the same model (DeepSeek V4.1 Flash 1214) on two Fireworks
+servings, Ultra-fast and standard, and gives both lanes the same prompts.
+
+| Measured | Ultra-fast | Standard serving | |
+|---|---|---|---|
+| Writing speed per request: benchmark, median of 128 / 110 answered calls | **1,877 tok/s** | 488 tok/s | **3.8×** |
+| Time to first token: benchmark | 1.37 s | 1.71 s | 1.2× sooner |
+| Writing speed per request: real trials, 6,046 / 173 calls | **1,296 tok/s** | 434 tok/s | **3.0×** |
+| A whole look-alike request: real trials, median | 2.26 s | 3.90 s | |
+| 128 look-alikes at once, first request to last answer: benchmark | 4.0 s | not measured | |
+
+- **The live race:** press race and 4 identical look-alike requests leave for each serving at the
+  same moment. Each request draws a bar, hatched while the model reads the ~5.5k-token prompt and
+  solid while it writes, and its JSON streams in as it is written. The result leads with how much
+  sooner every answer arrived, because writing speed is noisy over just 4 short answers. Every race
+  is stored and can be replayed at real speed. On the hosted copy a visitor gets 2 races an hour,
+  and the site allows 6 every 5 hours, because the Fireworks plan's rolling usage cap is shared with
+  trials.
+- **The benchmark is pre-registered:** the [method](docs/speed-method.md) was committed before the
+  run, and [every call's record](bench/speed-benchmark.json) is published.
+  - What happened: the Fireworks plan's 5-hour usage cap refused 530 of the 768 calls, so only one
+    Ultra-fast run finished. The registered headline (median time over three runs per lane) was not
+    measured, and no time-to-finish ratio is claimed.
+  - The per-call figures come from the 238 calls that were answered.
+- **Real trials:** when Ultra-fast was busy, the Nexus router answered 173 look-alike calls on
+  standard serving instead. They had the same model, prompts and trials, which made them an
+  unplanned control.
+  - Those replies are now sent again, as the client's docstring always promised.
+  - A trial's speed record keeps any such calls apart.
+- **In every trial:** the look-alike phase shows Ultra-fast's live pace, and the dossier compares
+  that trial's writing speed with the benchmark's standard-serving figure.
+
 ## Quick start
 
 Requirements: Python 3.11+, Node 20+, Docker (for the Python sandbox; on macOS the runner falls
@@ -148,8 +185,9 @@ Render's free plan in Singapore (Binance's market data refuses Render's Frankfur
   to translate them; the hosted copy has no Claude key, so it refuses them up front (no model call)
   and the home page opens the recorded runs of those examples instead. Run PLACEBO locally for
   translation.
-- **Limits per visitor:** 6 trials, 3 Strategy Doctor runs and 20 forward enrolments or sizings per
-  hour; at most 2 trials run at once; the daily token cap still applies. Private trials are not
+- **Limits per visitor:** 6 trials, 3 Strategy Doctor runs, 20 forward enrolments or sizings and 2
+  speed races per hour; at most 2 trials and 1 race run at once, 6 races per 5 hours site-wide; the
+  daily token cap still applies. Private trials are not
   listed for other visitors.
 - **Starting data:** the image carries the cached market data and a copy of the local database,
   pruned by `scripts/make_seed.py` to public trials and the repo's own corpus (private pastes are
@@ -262,6 +300,7 @@ backend/
   claim.py            claim on trial: honest-N what-ifs, six killers, fingerprint, step decomposition
   share_card.py       link-preview PNG card (Pillow); fonts in assets/fonts (Inter, JetBrains Mono; SIL OFL)
   doctor.py           Strategy Doctor: Ultra-fast treatments, train/validation/sealed-holdout selection
+  speed.py            /speed: live race (Ultra-fast vs standard serving, same model), benchmark summary, run-log speeds
   live/feed.py        Binance public closed klines (no keys) joined to the cached history
   live/forward.py     paper forward trials, drift band, background refresh loop
   dsl/manifest.py     automatic choice manifests; registered ranges kept for Doctor-treated children
@@ -287,7 +326,8 @@ trials/library/       registry.json (pre-registered classic strategies) + result
 eval/                 gates.py (G1–G4), run_corpus.py, run_library.py, rejudge_v21.py, robustness.py, results.md
 tests/                pytest unit suite (offline, no API calls)
 docs/                 PLACEBO_Spec.md (design spec), screenshots/
-scripts/              check_submission.sh (one-command pre-submission check)
+bench/                speed-benchmark.json (every call of the pre-registered speed benchmark)
+scripts/              check_submission.sh (one-command pre-submission check), speed_benchmark.py
 .github/workflows/    ci.yml (tests + frontend type-check and build on every push)
 ```
 
@@ -359,7 +399,7 @@ layer adds:
 - the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict;
 - a hosted claim check counted only when it re-runs a strategy.
 
-The suite is hermetic: no API keys, no network, no cached klines (145 tests).
+The suite is hermetic: no API keys, no network, no cached klines (157 tests).
 
 CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
 build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so
