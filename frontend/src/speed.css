@@ -1184,32 +1184,6 @@
   }
 }
 
-/* ---- the header gained a sixth link (Speed): on phones the status keeps only its dot (its words stay in the
-   tooltip and for screen readers), and the smallest phones show the logo mark without the word */
-@media (max-width: 480px) {
-  .strip-status > span:not(.strip-dot) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-@media (max-width: 360px) {
-  .strip-name {
-    display: none;
-  }
-  .strip-nav {
-    gap: 6px;
-    margin-left: 2px;
-  }
-  .strip-link {
-    font-size: 11.5px;
-    letter-spacing: 0;
-  }
-}
 a.hm-btn {
   text-decoration: none;
 }
