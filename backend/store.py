@@ -420,6 +420,32 @@ def list_trials(limit: int = 50, public_only: bool = False) -> list[dict]:
     return out
 
 
+_TOTAL_KEYS = {"APPROVED": "approved", "FAILED_SAFETY": "failed_safety",
+               "NO_BETTER_THAN_PLACEBO": "no_better_than_placebo", "UNTRIALABLE": "untrialable"}
+
+
+def ledger_totals() -> dict:
+    """The public ledger's counts (the same numbers as `scoreboard()["totals"]`) from one grouped query,
+    cheap enough to write into every served page."""
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute(
+                "SELECT COALESCE(NULLIF(verdict, ''), CASE WHEN json_valid(report_json) "
+                "THEN json_extract(report_json, '$.verdict.code') END, 'UNTRIALABLE') AS v, COUNT(*) AS n "
+                "FROM trials WHERE public=1 AND status='done' GROUP BY v").fetchall()
+        finally:
+            c.close()
+    totals = {"trials": 0, "approved": 0, "failed_safety": 0, "no_better_than_placebo": 0,
+              "untrialable": 0}
+    for r in rows:
+        totals["trials"] += r["n"]
+        key = _TOTAL_KEYS.get(r["v"])
+        if key:
+            totals[key] += r["n"]
+    return totals
+
+
 def scoreboard() -> dict:
     with _lock:
         c = _conn()

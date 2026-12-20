@@ -63,7 +63,7 @@ export function TrialPage() {
       .then((h) => setTranslationOff(h.translation === false))
       .catch(() => undefined);
     getShowcase()
-      .then(setShowcase)
+      .then((h) => setShowcase(h.runs))
       .catch(() => setShowcase([]));
   }, []);
 

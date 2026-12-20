@@ -9,7 +9,7 @@ import type {
   JobInfo,
   LibraryData,
   ScoreboardData,
-  ShowcaseRun,
+  HomeShowcase,
   TrialDetail,
   TrialListItem,
   TrialSpec,
@@ -32,11 +32,20 @@ declare global {
     PLACEBO_HOSTED?: number;
     PLACEBO_TRANSLATION_OFF?: number;
     PLACEBO_FEED?: number;
+    PLACEBO_LEDGER?: { trials: number; no_better: number; approved: number; failed_safety: number };
   }
 }
 export const BOOT_TRANSLATION_OFF = typeof window !== "undefined" && window.PLACEBO_TRANSLATION_OFF === 1;
 /** false only when the server said at first paint that no example carries a claim (no feed row to reserve) */
 export const BOOT_HAS_FEED = typeof window === "undefined" || window.PLACEBO_FEED !== 0;
+/** The public ledger's counts at first paint (the home headline), or null when the page has none. */
+export const BOOT_LEDGER: { trials: number; no_better: number; approved: number; failed_safety: number } | null =
+  typeof window !== "undefined" &&
+  window.PLACEBO_LEDGER &&
+  Number.isFinite(window.PLACEBO_LEDGER.trials) &&
+  Number.isFinite(window.PLACEBO_LEDGER.no_better)
+    ? window.PLACEBO_LEDGER
+    : null;
 
 /** The server's own limit on pasted source (backend/app.py MAX_SOURCE_CHARS). */
 export const MAX_SOURCE_CHARS = 50_000;
@@ -308,7 +317,12 @@ export async function getRecordedEvents(id: string): Promise<RecordedEvent[]> {
 }
 
 /** Real verdicts for the home page: one stored run per verdict, replayed from its own events. */
-export async function getShowcase(): Promise<ShowcaseRun[]> {
-  const data = await request<{ runs: ShowcaseRun[] }>("/api/showcase");
-  return Array.isArray(data.runs) ? data.runs : [];
+/** The home page's real trials: a run per verdict with its figures, claims from posts, ledger totals. */
+export async function getShowcase(): Promise<HomeShowcase> {
+  const data = await request<Partial<HomeShowcase>>("/api/showcase");
+  return {
+    runs: Array.isArray(data.runs) ? data.runs : [],
+    claims: Array.isArray(data.claims) ? data.claims : [],
+    totals: data.totals ?? null,
+  };
 }

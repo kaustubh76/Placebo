@@ -975,6 +975,34 @@ export interface ClaimCheck {
 }
 
 /** GET /api/showcase: one real stored run per verdict (protocol v2+, replayable), never synthetic. */
+export interface ShowcaseGate {
+  id: string;
+  name: string;
+  value: number | null;
+  threshold: number | null;
+  unit?: string | null;
+  pass: boolean;
+}
+
+/** Stored numbers a home-page exhibit prints, read from the run's report (backend/showcase.py). */
+export interface ShowcaseFigures {
+  rank?: number | null;
+  of?: number | null;
+  random_pct?: number | null;
+  holdout_pct?: number | null;
+  is_sharpe?: number | null;
+  gates?: ShowcaseGate[];
+  net_total_return_pct?: number | null;
+  safety?: { rule: string | null; line: number | null; reason: string | null; code: string | null };
+}
+
+/** The real control-arm distributions of a stored run (rounded), for the placebo-group figure. */
+export interface ShowcaseExhibit {
+  sharpes: number[];
+  nulls: number[];
+  candidate: number | null;
+}
+
 export interface ShowcaseRun {
   trial_id: string;
   verdict: VerdictCode;
@@ -986,4 +1014,35 @@ export interface ShowcaseRun {
   diagnosis: string | null;
   headline: string | null;
   claim: { metric: ClaimMetric; value: number | null } | null;
+  figures?: ShowcaseFigures;
+  exhibit?: ShowcaseExhibit | null;
+}
+
+/** A stored trial filed with a post's claim. */
+export interface ShowcaseClaim {
+  trial_id: string;
+  name: string;
+  asset: string;
+  timeframe: string;
+  created_at: string;
+  verdict: VerdictCode;
+  label: string | null;
+  diagnosis: string | null;
+  claim: { metric: ClaimMetric; value: number | null; note?: string | null; declared_tries?: number | null };
+  /** the same metric with real fills and costs, only where the report stores it (total return) */
+  net_total_return_pct: number | null;
+}
+
+export interface LedgerTotals {
+  trials: number;
+  approved: number;
+  failed_safety: number;
+  no_better_than_placebo: number;
+  untrialable: number;
+}
+
+export interface HomeShowcase {
+  runs: ShowcaseRun[];
+  claims: ShowcaseClaim[];
+  totals: LedgerTotals | null;
 }
