@@ -26,7 +26,7 @@ MAX_SOURCE_CHARS = 50_000
 # A public hosted copy (PLACEBO_HOSTED=1) limits each visitor, so one person cannot spend the day's
 # model budget; the daily token cap stays the hard backstop. Limits are per IP, per rolling hour.
 # "claim" counts only claim checks that re-run a strategy; cached re-checks and what-ifs are free
-HOSTED_LIMITS = {"trial": 6, "doctor": 3, "enroll": 20, "dosage": 20, "claim": 30}
+HOSTED_LIMITS = {"trial": 6, "doctor": 3, "enroll": 20, "dosage": 20, "claim": 30, "race": 2}
 HOSTED_WINDOW_S = 3600.0
 HOSTED_MAX_ACTIVE_TRIALS = 2
 NO_TRANSLATION_MSG = ("This hosted copy doesn't translate Python, Pine or English (no Claude key on the server). "
@@ -77,7 +77,8 @@ def hosted_limit(request: Request, kind: str) -> None:
         return
     if not LIMITER.allow(kind, client_ip(request), HOSTED_LIMITS[kind]):
         what = {"trial": "trials", "doctor": "Strategy Doctor runs", "enroll": "forward-trial enrolments",
-                "dosage": "sizing requests", "claim": "claim checks"}[kind]
+                "dosage": "sizing requests", "claim": "claim checks",
+                "race": "speed races"}[kind]
         raise HTTPException(429, f"This hosted copy allows {HOSTED_LIMITS[kind]} {what} per visitor per hour. "
                                  "Please try again later.")
 
@@ -101,6 +102,10 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="PLACEBO", version="1.0", lifespan=lifespan)
+
+from backend.speed import router as _speed_router  # noqa: E402  (Ultra-fast vs standard serving)
+
+app.include_router(_speed_router)
 
 
 class ClaimSpec(BaseModel):

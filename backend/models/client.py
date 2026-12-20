@@ -14,7 +14,7 @@ import shutil
 import tempfile
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -95,7 +95,8 @@ def _ultra_cost(usage: dict, prompt_tokens: int, cached: int, output_tokens: int
 
 async def _stream_once(client: httpx.AsyncClient, model: str, messages: list[dict],
                        max_tokens: int, temperature: float, response_format: dict | None,
-                       extra_body: dict | None) -> ModelResult:
+                       extra_body: dict | None,
+                       on_piece: Callable[[str, float], None] | None = None) -> ModelResult:
     payload: dict[str, Any] = {
         "model": model, "messages": messages, "max_tokens": max_tokens,
         "temperature": temperature, "stream": True,
@@ -140,9 +141,12 @@ async def _stream_once(client: httpx.AsyncClient, model: str, messages: list[dic
                 delta = choices[0].get("delta") or {}
                 piece = delta.get("content")
                 if piece:
+                    now_ms = (time.perf_counter() - t0) * 1000
                     if res.ttft_ms is None:
-                        res.ttft_ms = (time.perf_counter() - t0) * 1000
+                        res.ttft_ms = now_ms
                     parts.append(piece)
+                    if on_piece is not None:
+                        on_piece(piece, now_ms)
             res.total_ms = (time.perf_counter() - t0) * 1000
     except Exception as exc:  # noqa: BLE001
         res.status = f"error:{type(exc).__name__}"
@@ -182,7 +186,7 @@ async def ultra_chat(messages: list[dict], *, max_tokens: int = 1200, temperatur
             ROUTER_STATS["errors"] += 1
             res.reroutes = reroutes
             return res  # never retry errors
-        if res.served_model and config.ULTRA_SERVED in res.served_model:
+        if config.is_ultra_served(res.served_model):
             ROUTER_STATS["served_ultra"] += 1
             res.reroutes = reroutes
             return res
@@ -199,6 +203,30 @@ async def ultra_chat(messages: list[dict], *, max_tokens: int = 1200, temperatur
     assert last is not None
     last.reroutes = reroutes
     return last
+
+
+async def chat_on(model: str, messages: list[dict], *, max_tokens: int = 1600, temperature: float = 1.0,
+                  response_format: dict | None = None, extra_body: dict | None = None,
+                  on_piece: Callable[[str, float], None] | None = None,
+                  client: httpx.AsyncClient | None = None) -> ModelResult:
+    """One streamed call to an explicit Fireworks model id: no router, no re-send, no retry.
+
+    Used by the speed race and the benchmark, where each lane must be one named serving."""
+    global _shared_client
+    if client is None:
+        if _shared_client is None:
+            _shared_client = httpx.AsyncClient(
+                timeout=httpx.Timeout(180.0, connect=15.0, write=30.0, pool=15.0),
+                limits=httpx.Limits(max_connections=128, max_keepalive_connections=128))
+        client = _shared_client
+    body = dict(extra_body or {})
+    body.setdefault("reasoning_effort", "none")
+    res = await _stream_once(client, model, messages, max_tokens, temperature, response_format, body,
+                             on_piece=on_piece)
+    res.role = "race"
+    if not isinstance(res.usage.get("cost"), (int, float)) and not config.is_ultra_served(res.served_model):
+        res.cost_usd = 0.0  # Ultra list prices don't apply to other servings; unknown is not guessed
+    return res
 
 
 # ----------------------------------------------------------------------------- Claude

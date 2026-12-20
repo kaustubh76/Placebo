@@ -90,6 +90,13 @@ def init_db() -> None:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS races (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                strategy_id TEXT NOT NULL,
+                summary_json TEXT NOT NULL,
+                events_json TEXT
+            );
             """)
             cols = {r["name"] for r in c.execute("PRAGMA table_info(trials)").fetchall()}
             if "parent_id" not in cols:
@@ -480,3 +487,58 @@ def scoreboard() -> dict:
         if key:
             totals[key] += 1
     return {"totals": totals, "trials": items}
+
+
+# ----------------------------------------------------------------------------- speed races
+def add_race(race_id: str, strategy_id: str, summary: dict, events: list[dict] | None = None) -> None:
+    """A finished live race: per-lane summary plus its timed events, so it can be replayed.
+    No visitor detail is stored."""
+    with _lock:
+        c = _conn()
+        try:
+            c.execute("INSERT INTO races (id, created_at, strategy_id, summary_json, events_json) "
+                      "VALUES (?,?,?,?,?)", (race_id, _now(), strategy_id, json.dumps(summary),
+                                             json.dumps(events) if events is not None else None))
+            c.commit()
+        finally:
+            c.close()
+
+
+def list_races(limit: int = 500) -> list[dict]:
+    """Newest first; summaries only."""
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute("SELECT id, created_at, strategy_id, summary_json FROM races "
+                             "ORDER BY created_at DESC, rowid DESC LIMIT ?", (int(limit),)).fetchall()
+            return [{"id": r["id"], "created_at": r["created_at"], "strategy_id": r["strategy_id"],
+                     "summary": json.loads(r["summary_json"])} for r in rows]
+        finally:
+            c.close()
+
+
+def get_race(race_id: str) -> dict | None:
+    with _lock:
+        c = _conn()
+        try:
+            r = c.execute("SELECT id, created_at, strategy_id, summary_json, events_json FROM races WHERE id=?",
+                          (race_id,)).fetchone()
+            if r is None:
+                return None
+            return {"id": r["id"], "created_at": r["created_at"], "strategy_id": r["strategy_id"],
+                    "summary": json.loads(r["summary_json"]),
+                    "events": json.loads(r["events_json"]) if r["events_json"] else []}
+        finally:
+            c.close()
+
+
+def served_model_speeds() -> list[dict]:
+    """Per served model: every successful look-alike call in the run log (role ultra)."""
+    with _lock:
+        c = _conn()
+        try:
+            rows = c.execute("SELECT served_model, ttft_ms, total_ms, output_tokens, trial_id FROM run_log "
+                             "WHERE role='ultra' AND status='200' AND served_model IS NOT NULL").fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            c.close()
