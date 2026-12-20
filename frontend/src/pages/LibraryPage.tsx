@@ -8,6 +8,7 @@ import { Link, navigate, useRoute } from "../router";
 import type { LibraryData, LibraryEntry, LibraryMarket, LibraryTrialSummary } from "../types";
 import { Button, LinkButton } from "../ui/Button";
 import { Drawer } from "../ui/Drawer";
+import { VerdictWall } from "../components/VerdictWall";
 import { IconArrowRight, IconCode, IconCopy, IconPlay, IconPlus, IconTrend } from "../ui/icons";
 import { PageBar } from "../ui/PageBar";
 import { Segmented } from "../ui/Segmented";
@@ -499,6 +500,37 @@ export function LibraryPage() {
         </div>
       )}
 
+      {data && entries.length > 0 && (
+        <VerdictWall
+          title="Every strategy on every coin"
+          tiles={entries.flatMap((e) =>
+            e.markets.map((m) => {
+              const v = m.trial?.status === "done" ? m.trial?.verdict ?? null : null;
+              const doc = m.treatment?.child?.verdict === "APPROVED" ? " · passed after the Doctor" : m.treatment ? " · sent to the Doctor" : "";
+              return {
+                key: `${e.id}:${m.asset}`,
+                tone: v ? verdictColor(v) : "var(--slate)",
+                mark: COIN(m.asset).slice(0, 1),
+                label: `${e.name} on ${COIN(m.asset)}: ${v ? verdictShort(v) : "not run yet"}${doc}. Open`,
+                tip: `${e.name} · ${COIN(m.asset)}\n${v ? verdictShort(v) : "not run yet"}${doc}`,
+                on: coins.includes(m.asset) && matches(m),
+              };
+            }),
+          )}
+          legend={(
+            [
+              ["ALL", "Every result", undefined, stats.total],
+              ["PASSED", "Passed", "var(--green)", stats.approved.length],
+              ["NOT", "Did not pass", "var(--amber)", stats.done - stats.approved.length],
+              ["TREATED", "Doctor", "var(--blue)", stats.sent],
+            ] as [ResultFilter, string, string | undefined, number][]
+          ).map(([k, label, tone, count]) => ({ key: k, label, tone, count, active: result === k, onClick: () => setResult(k) }))}
+          onOpen={(key) => {
+            const [sId, c] = key.split(":");
+            setOpen({ s: sId, c });
+          }}
+        />
+      )}
       {data && (
         <div className={`lib-board cols-${coins.length}`} ref={boardRef} onKeyDown={onBoardKey}>
           <div className="lib-brow lib-bhead" aria-hidden="true">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getForwardBoard, getScoreboard, getTrial } from "../api";
 import { ForwardPeekBody } from "../components/peek/ForwardPeek";
+import { ForwardScatter } from "../components/ForwardScatter";
 import { copyText, fmtDate, fmtInt, fmtNum, fmtSignedPct, signTone, timeAgo, verdictColor, verdictShort } from "../format";
 import { BASE_TITLE, toast, useDocumentTitle, usePoll } from "../hooks";
 import { navigate, rowLinkProps, useRoute } from "../router";
@@ -259,6 +260,17 @@ export function ForwardPage() {
           <div className="sk fwp-sk" />
           <div className="sk fwp-sk" />
         </div>
+      )}
+      {runs.length > 0 && tableReady && (
+        <ForwardScatter
+          runs={runs}
+          toneOf={(r) =>
+            STATUS_OF.DRIFT(r.status) ? "var(--red)" : STATUS_OF.AHEAD(r.status) ? "#3ee0a1" : STATUS_OF.WITHIN(r.status) ? "var(--green)" : "var(--slate)"
+          }
+          labelOf={(r) => (r.status ? r.status.toLowerCase() : "too early")}
+          isOn={(r) => (status === "ALL" || STATUS_OF[status](r.status)) && (!coin || r.asset === coin)}
+          onOpen={(r) => setPeek(r.id)}
+        />
       )}
       {runs.length > 0 && tableReady && (
         <div className="tbl-wrap">
