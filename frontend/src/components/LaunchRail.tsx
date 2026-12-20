@@ -100,6 +100,7 @@ export function LaunchRail({
   preselect = null,
   openClaimSignal = 0,
   translationOff = false,
+  seed = null,
 }: {
   examples: ExampleStrategy[];
   busy: boolean;
@@ -111,6 +112,8 @@ export function LaunchRail({
   openClaimSignal?: number;
   /** a hosted copy without Claude translation: Python, Pine and English pastes are refused */
   translationOff?: boolean;
+  /** a document to load into the editor (the rule builder's "Edit as JSON"); a new nonce loads it again */
+  seed?: { source: string; asset: string; timeframe: string; nonce: number } | null;
 }) {
   const reduce = useReducedMotion();
   // reel-style examples carry the post's claim: they get their own row with the claim as the hook
@@ -228,6 +231,14 @@ export function LaunchRail({
     loadExample(ex);
     // loadExample is a plain function of this render; the example list and id decide when to run
   }, [preselect, examples]);
+
+  // the builder handed over its document: load it as if pasted
+  useEffect(() => {
+    if (!seed) return;
+    setActiveExample(null);
+    setForm((f) => ({ ...f, source: seed.source, asset: seed.asset, timeframe: seed.timeframe, format: "auto" }));
+    // the nonce decides when to load; the seed object is new on every render of the parent
+  }, [seed?.nonce]);
 
   function submit() {
     if (!canSubmit) return;

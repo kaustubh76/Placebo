@@ -6,11 +6,14 @@ import { HomeHero } from "../components/home/HomeHero";
 import { ClaimsTable, LedgerSection, TrialSteps } from "../components/home/HomeSections";
 import { SpeedBand } from "../components/speed/SpeedBand";
 import { LaunchRail } from "../components/LaunchRail";
+import { RuleBuilder } from "../components/builder/RuleBuilder";
 import { navigate, useRoute } from "../router";
 import { Button, LinkButton } from "../ui/Button";
 import { IconArrowRight, IconPlay } from "../ui/icons";
+import { onUi } from "../ui/bus";
 import { InfoButton } from "../ui/Popover";
-import type { ClaimSpec, ExampleStrategy, HomeShowcase, VerdictCode } from "../types";
+import { Segmented } from "../ui/Segmented";
+import type { ClaimSpec, ExampleStrategy, HomeShowcase, TrialSpec, VerdictCode } from "../types";
 import { ACTIVE_KEY, useTrialRunner } from "../useTrialRunner";
 
 // Old preview links (/?demo=<kind>) open the real stored run of that verdict instead.
@@ -43,6 +46,12 @@ export function TrialPage() {
   const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
   // known from the first paint when the backend wrote the boot flag into the page (hosted copies)
   const [translationOff, setTranslationOff] = useState(BOOT_TRANSLATION_OFF);
+  // the console: build a rule with sliders, or paste one. A hosted copy (strategy language only) opens on the
+  // builder unless a deep link asked for an example or a claim, which live in the paste editor
+  const [tab, setTab] = useState<"build" | "paste">(() =>
+    BOOT_TRANSLATION_OFF && !query.get("example") && query.get("claim") !== "1" ? "build" : "paste",
+  );
+  const [seed, setSeed] = useState<{ source: string; asset: string; timeframe: string; nonce: number } | null>(null);
   // the home page's real trials: a stored run per verdict, claims from posts, ledger totals (null while loading)
   const [home, setHome] = useState<HomeShowcase | null>(null);
   const [demoLink] = useState<VerdictCode | null>(() => {
@@ -82,8 +91,33 @@ export function TrialPage() {
   };
   // "put a post's claim on trial": open the claim fields and bring the launcher into view
   const askForClaim = () => {
+    setTab("paste");
     setClaimSignal((n) => n + 1);
     document.querySelector(".idle-launch")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+  };
+
+  // "Build a strategy" (the hero, the palette): open the builder and put focus on its chosen template
+  useEffect(
+    () =>
+      onUi("focus-launcher", () => {
+        setTab("build");
+        window.setTimeout(() => {
+          const box = document.querySelector<HTMLElement>(".hh-console");
+          box?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+          box?.querySelector<HTMLElement>(".rb-tpl[aria-checked='true']")?.focus({ preventScroll: true });
+        }, 60);
+      }),
+    [],
+  );
+
+  const submitSpec = (spec: TrialSpec) => {
+    setLastSource(spec.source);
+    setLastClaim(spec.claim ?? null);
+    scrollTop();
+    navigate("/", { replace: true, keepScroll: true });
+    // an unedited strategy-language example keeps its registered look-alike choices
+    const ex = liveExamples.find((e) => e.manifest && e.source === spec.source);
+    void startLive(ex ? { ...spec, format: "dsl", manifest: ex.manifest } : spec);
   };
 
   // /?example=<id> naming an example this server only has as a recorded run: open that run
@@ -181,7 +215,16 @@ export function TrialPage() {
             console={
               <div className="hh-console mod">
                 <div className="mod-head">
-                  <span className="mod-k">New trial</span>
+                  <Segmented
+                    size="sm"
+                    label="How to write the strategy"
+                    value={tab}
+                    onChange={(v) => setTab(v)}
+                    options={[
+                      { value: "build", label: "Build a rule" },
+                      { value: "paste", label: "Paste a strategy" },
+                    ]}
+                  />
                   <div className="mod-head-r">
                     {translationOff && (
                       <span className="chip-paper" data-tip="Python, Pine and plain English need Claude translation, which runs when you host PLACEBO yourself">
@@ -207,23 +250,28 @@ export function TrialPage() {
                   </div>
                 </div>
                 <div className="idle-launch">
-                  <LaunchRail
-                    examples={liveExamples}
-                    busy={run.status === "submitting"}
-                    error={run.status === "idle" ? run.error : null}
-                    preselect={preselect}
-                    openClaimSignal={claimSignal}
-                    translationOff={translationOff}
-                    onSubmit={(spec) => {
-                      setLastSource(spec.source);
-                      setLastClaim(spec.claim ?? null);
-                      scrollTop();
-                      navigate("/", { replace: true, keepScroll: true });
-                      // an unedited strategy-language example keeps its registered look-alike choices
-                      const ex = liveExamples.find((e) => e.manifest && e.source === spec.source);
-                      void startLive(ex ? { ...spec, format: "dsl", manifest: ex.manifest } : spec);
-                    }}
-                  />
+                  {tab === "build" ? (
+                    <RuleBuilder
+                      busy={run.status === "submitting"}
+                      error={run.status === "idle" ? run.error : null}
+                      onRun={submitSpec}
+                      onEditJson={(source, asset, timeframe) => {
+                        setSeed({ source, asset, timeframe, nonce: Date.now() });
+                        setTab("paste");
+                      }}
+                    />
+                  ) : (
+                    <LaunchRail
+                      examples={liveExamples}
+                      busy={run.status === "submitting"}
+                      error={run.status === "idle" ? run.error : null}
+                      preselect={preselect}
+                      openClaimSignal={claimSignal}
+                      translationOff={translationOff}
+                      seed={seed}
+                      onSubmit={submitSpec}
+                    />
+                  )}
                 </div>
                 <div className="hh-console-foot">
                   {translationOff && recorded.length > 0 && (
@@ -233,7 +281,7 @@ export function TrialPage() {
                         <Button
                           key={ex.id}
                           size="sm"
-                          variant="ghost"
+                          variant="secondary"
                           icon={<IconPlay />}
                           tip={ex.description}
                           onClick={() => openRecorded(ex.recorded_trial_id as string)}

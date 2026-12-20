@@ -136,6 +136,23 @@ export function createTrial(spec: TrialSpec): Promise<{ trial_id: string }> {
   });
 }
 
+export interface StrategyCheck {
+  ok: boolean;
+  errors: string[];
+  asset?: string;
+  timeframe?: string;
+}
+
+/** Checks a strategy-language document with the server's validator: no trial, no model calls. */
+export function validateStrategy(source: string, signal?: AbortSignal): Promise<StrategyCheck> {
+  return request("/api/strategies/validate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source }),
+    signal,
+  });
+}
+
 export async function getTrial(id: string): Promise<TrialDetail> {
   const detail = await request<TrialDetail>(`/api/trials/${encodeURIComponent(id)}`);
   // read-time evidence travels with the report, so every report view can show it

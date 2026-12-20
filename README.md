@@ -6,7 +6,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 · Built for the Fireworks Ultra-fast Buildathon · Protocol [v2.1](PROTOCOL.md)
 
-**Live:** <https://placebo-trials.onrender.com>: a hosted copy that runs strategy-language trials
+**Live:** <https://placebo-trials.onrender.com>: a hosted copy that runs strategy-language trials, built
+with a click-to-build rule builder or pasted
 ([what it does and doesn't do](#hosted-copy)). **Speed:** [`/speed`](https://placebo-trials.onrender.com/speed)
 races Fireworks Ultra-fast against the same model on standard serving, live
 ([measured figures](#speed-fireworks-ultra-fast-vs-standard-serving)).
@@ -423,7 +424,9 @@ layer adds:
 - the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict;
 - a hosted claim check counted only when it re-runs a strategy.
 
-The suite is hermetic: no API keys or Claude login, no network, no cached klines (158 tests).
+The suite is hermetic: no API keys or Claude login, no network, no cached klines (164 tests). The rule
+builder's templates are checked by the server's own validator at every slider's extremes, and every shape it
+can make must yield a usable placebo group (`tests/test_builder.py`).
 
 CI (`.github/workflows/ci.yml`) runs the test suite plus the frontend type-check and build on every
 push to main and every pull request, on a clean Ubuntu machine with no keys. Before submitting,
