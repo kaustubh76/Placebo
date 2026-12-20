@@ -25,19 +25,22 @@ const SEV_LABEL: Record<string, string> = {
 export function FindingsPanel({
   findings,
   onTreat,
+  rxFrom,
 }: {
   findings: Finding[];
   onTreat?: () => void;
+  /** every finding of the report, when only some are shown here: the treatments cover all of them */
+  rxFrom?: Finding[];
 }) {
   const reduce = useReducedMotion();
   const rx = useMemo(() => {
     const out: string[] = [];
-    for (const f of findings) {
+    for (const f of rxFrom ?? findings) {
       if (f.severity === "positive") continue;
       for (const r of f.rx ?? []) if (!out.includes(r)) out.push(r);
     }
     return out;
-  }, [findings]);
+  }, [findings, rxFrom]);
   if (!findings.length) return null;
   return (
     <div className="fd-list">
@@ -143,15 +146,37 @@ function Cell({ label, value, tone, sub }: { label: string; value: string; tone?
   );
 }
 
-export function EdgeProfile({ report }: { report: TrialReport }) {
+export type EdgeCard = "costs" | "market" | "years" | "regimes" | "trades" | "drawdowns" | "replication" | "family";
+
+/** The edge profile's cards that have data in this report, in display order. */
+export function edgeCards(report: TrialReport): EdgeCard[] {
+  const e = report.edge;
+  if (!e) return [];
+  const on: [EdgeCard, boolean][] = [
+    ["costs", !!e.costs],
+    ["market", !!e.market],
+    ["years", (e.years?.rows?.length ?? 0) > 0],
+    ["regimes", !!e.regimes],
+    ["trades", !!(e.trades && e.trades.n > 0)],
+    ["drawdowns", !!e.drawdowns],
+    ["replication", (e.replication?.length ?? 0) > 0],
+    ["family", !!(e.family && e.family.rate != null)],
+  ];
+  return on.filter(([, ok]) => ok).map(([k]) => k);
+}
+
+export function EdgeProfile({ report, only }: { report: TrialReport; only?: EdgeCard[] }) {
   const e = report.edge;
   if (!e) return null;
-  const c = e.costs;
-  const m = e.market;
-  const y = e.years;
-  const t = e.trades;
-  const d = e.drawdowns;
-  const fam = e.family;
+  const want = (k: EdgeCard) => !only || only.includes(k);
+  const c = want("costs") ? e.costs : null;
+  const m = want("market") ? e.market : null;
+  const y = want("years") ? e.years : null;
+  const t = want("trades") ? e.trades : null;
+  const d = want("drawdowns") ? e.drawdowns : null;
+  const fam = want("family") ? e.family : null;
+  const regimes = want("regimes") ? e.regimes : null;
+  const replication = want("replication") ? e.replication : null;
   const asset = (report.input?.asset ?? "").replace("USDT", "");
   const yrs = y?.rows ?? [];
   const ymax = Math.max(0.01, ...yrs.flatMap((r) => [Math.abs(r.strategy ?? 0), Math.abs(r.buy_hold ?? 0)]));
@@ -160,10 +185,10 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
     [
       ["costs", !!c],
       ["market", !!m],
-      ["regimes", !!e.regimes],
+      ["regimes", !!regimes],
       ["trades", !!(t && t.n > 0)],
       ["drawdowns", !!d],
-      ["replication", (e.replication?.length ?? 0) > 0],
+      ["replication", (replication?.length ?? 0) > 0],
       ["family", !!(fam && fam.rate != null)],
     ] as const
   )
@@ -254,11 +279,11 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
           </div>
         </div>
       )}
-      {e.regimes && (
+      {regimes && (
         <div className={card("regimes")}>
           <h3>Regimes <span className="micro">annualised return</span></h3>
           <div className="ep-reg">
-            {[...(e.regimes.trend ?? []), ...(e.regimes.volatility ?? [])].map((r) => (
+            {[...(regimes.trend ?? []), ...(regimes.volatility ?? [])].map((r) => (
               <div key={r.regime} className="ep-reg-row">
                 <span>{r.regime}</span>
                 <b className={signTone(r.strategy_ann_return)}>{fmtSignedPct(r.strategy_ann_return, 0)}</b>
@@ -294,11 +319,11 @@ export function EdgeProfile({ report }: { report: TrialReport }) {
           </div>
         </div>
       )}
-      {(e.replication?.length ?? 0) > 0 && (
+      {replication && replication.length > 0 && (
         <div className={card("replication")}>
           <h3>Replication <span className="micro">same rules, other coins</span></h3>
           <div className="ep-reg">
-            {e.replication!.map((r) => (
+            {replication.map((r) => (
               <div key={r.asset} className="ep-reg-row">
                 <span>{r.asset.replace("USDT", "")}</span>
                 <b className={(r.random_pct ?? 0) >= 0.9 ? "good" : (r.random_pct ?? 0) < 0.5 ? "bad" : ""}>

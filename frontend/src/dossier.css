@@ -1,0 +1,789 @@
+/* ==========================================================================
+   PLACEBO — the dossier, printed on paper.
+   The trial record (the gate rail) stays in the dark chamber; under it lies one sheet: the verdict at
+   a glance, then chapters with a contents list. `.paper` (paper.css) supplies the ink tokens.
+   ========================================================================== */
+
+/* ---- the sheet */
+.result.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 1240px;
+  margin: 6px auto 0;
+  padding: clamp(24px, 3.2vw, 44px) clamp(20px, 3.6vw, 52px) 34px;
+  border-radius: 6px;
+  gap: 0;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 44px 110px rgba(0, 0, 0, 0.55);
+}
+.chamber.mode-result {
+  padding-bottom: 40px;
+}
+
+/* ---- masthead: one rule of ink, the trial's particulars, three actions */
+.paper .hero {
+  padding: 0 0 26px;
+  border-bottom: 0;
+  gap: 24px;
+}
+.paper .hero::before {
+  display: none;
+}
+.paper .hero-top {
+  align-items: center;
+  padding: 0 0 14px;
+  border-bottom: 2px solid var(--paper-ink);
+}
+.dz-mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 0;
+  font-size: 11.5px;
+  color: var(--paper-muted);
+}
+.dz-mast > span + span::before {
+  content: "·";
+  margin: 0 9px;
+  color: var(--paper-line);
+}
+.dz-mast-brand {
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  color: var(--paper-ink);
+}
+.dz-mast .mono {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--paper-ink-2);
+}
+.dz-actions {
+  gap: 8px;
+}
+.dz-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: 1px solid rgba(27, 26, 23, 0.22);
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+}
+.dz-btn:hover,
+.dz-btn[aria-expanded="true"] {
+  background: var(--paper-ink);
+  border-color: var(--paper-ink);
+  color: var(--paper);
+}
+.dz-btn span[aria-hidden] {
+  font-size: 9px;
+}
+.share-menu {
+  position: relative;
+}
+.share-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  min-width: 290px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fffdf8;
+  border: 1px solid var(--paper-line);
+  box-shadow: 0 20px 44px rgba(27, 26, 23, 0.2);
+  display: flex;
+  flex-direction: column;
+}
+.share-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--paper-ink);
+  font-size: 13.5px;
+  text-align: left;
+}
+.share-item em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--paper-muted);
+}
+.share-item:hover,
+.share-item:focus-visible {
+  background: var(--paper-2);
+  outline: none;
+}
+
+/* ---- the verdict at a glance */
+.paper .hero-main {
+  gap: clamp(24px, 4.4vw, 64px);
+}
+.paper .stamp {
+  background: transparent;
+}
+.paper .stamp-kicker {
+  margin-bottom: 8px;
+}
+.paper .stamp-label {
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+}
+.paper .hero-case {
+  border-top-color: var(--paper-line);
+}
+.paper .hero-case dt {
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--paper-muted);
+}
+.paper .hero-case dd {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  color: var(--paper-ink);
+}
+.paper .hero-diag .micro {
+  color: var(--vcolor);
+  font-weight: 650;
+}
+.paper .hero-diag-title {
+  color: var(--paper-ink);
+  font-size: clamp(34px, 3.4vw, 50px);
+}
+.paper .hero-diag-line {
+  color: var(--paper-ink-2);
+}
+.paper .hero-expl {
+  color: var(--paper-ink-2);
+}
+.paper .hero-expl b {
+  color: var(--paper-ink);
+}
+.paper .hero-read {
+  border-left-color: var(--paper-ink-2);
+  background: var(--paper-2);
+}
+.paper .hero-read-head .micro {
+  color: var(--paper-ink-2);
+}
+
+/* the six gates, as a scorecard on paper */
+.paper #vitals {
+  border-top: 1px solid var(--paper-line);
+  border-bottom: 1px solid var(--paper-line);
+}
+.paper .vit:focus-visible {
+  background: rgba(27, 26, 23, 0.05);
+}
+.paper .vit.active {
+  background: linear-gradient(180deg, rgba(27, 26, 23, 0.04), transparent);
+}
+.paper .vit-def-verdict.good {
+  color: var(--ink-green);
+}
+.paper .vit-def-verdict.bad {
+  color: var(--ink-red);
+}
+
+/* ---- contents and chapters */
+.sheet-body {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: clamp(28px, 3.6vw, 52px);
+  margin-top: 30px;
+  align-items: start;
+}
+.contents {
+  position: sticky;
+  top: 92px;
+  align-self: start;
+  z-index: 5;
+}
+.contents-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+  padding-left: 14px;
+}
+.contents ol {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-left: 1px solid var(--paper-line);
+}
+.contents a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-left: -1px;
+  padding: 7px 10px 7px 13px;
+  border-left: 2px solid transparent;
+  color: var(--paper-muted);
+  font-size: 13.5px;
+  text-decoration: none;
+  transition:
+    color 0.16s,
+    border-color 0.16s;
+}
+.contents a:hover {
+  color: var(--paper-ink);
+}
+.contents a.on {
+  color: var(--paper-ink);
+  border-left-color: var(--paper-ink);
+  font-weight: 550;
+}
+.contents-n {
+  min-width: 22px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--paper-muted);
+}
+.chapters {
+  min-width: 0;
+}
+.chapter {
+  padding: 0 0 40px;
+  scroll-margin-top: 84px;
+}
+.chapter + .chapter {
+  padding-top: 38px;
+  border-top: 1px solid var(--paper-line);
+}
+.chapter-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.chapter-n {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--paper-muted);
+}
+.chapter-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(30px, 3vw, 42px);
+  line-height: 1;
+  letter-spacing: -0.005em;
+  color: var(--paper-ink);
+  margin: 0;
+}
+.chapter-lede {
+  grid-column: 2;
+  margin: 10px 0 0;
+  max-width: 66ch;
+  color: var(--paper-ink-2);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.result.sheet [id] {
+  scroll-margin-top: 84px;
+}
+
+/* sections inside a chapter: a small-caps heading and its tagline */
+.chapter .result-sec {
+  margin-top: 26px;
+  padding-top: 0;
+  border-top: 0;
+}
+.paper .sec-head {
+  border-bottom: 1px solid var(--paper-line-soft);
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+.paper .sec-head h3.micro,
+.paper .sec-head .micro:first-child {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  color: var(--paper-ink);
+  margin: 0;
+}
+.paper .sec-head .micro:last-child {
+  color: var(--paper-muted);
+  letter-spacing: 0.06em;
+}
+/* the claim chapter carries its own heading: the panel's repeats it */
+.chapter-claim .cl-sec.lead > .sec-head {
+  display: none;
+}
+
+/* ---- exhibits: number, title, what it says, the figure, the method */
+.exhibit {
+  margin: 0;
+  padding: 28px 0 30px;
+  border-top: 1px solid var(--paper-line-soft);
+}
+.chapter-head + .exhibit {
+  border-top: 0;
+  padding-top: 18px;
+}
+.exhibit-cap {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  column-gap: 18px;
+  margin-bottom: 18px;
+}
+.exhibit-n {
+  padding-top: 9px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+.exhibit-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 27px;
+  line-height: 1.1;
+  color: var(--paper-ink);
+}
+.exhibit-take {
+  grid-column: 2;
+  margin: 6px 0 0;
+  max-width: 72ch;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--paper-ink-2);
+}
+.exhibit-note {
+  margin: 14px 0 0 110px;
+  max-width: 86ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--paper-muted);
+}
+
+.result.sheet .result-foot {
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--paper-line);
+}
+
+/* ---- narrow screens: contents become a chapter bar under the header; the sheet runs edge to edge */
+@media (max-width: 1100px) {
+  .sheet-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 22px;
+  }
+  .contents {
+    top: 58px;
+    z-index: 25;
+    margin: 0 calc(-1 * clamp(20px, 3.6vw, 52px));
+    padding: 8px clamp(20px, 3.6vw, 52px);
+    background: rgba(246, 242, 234, 0.95);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--paper-line-soft);
+    border-bottom: 1px solid var(--paper-line);
+  }
+  .contents-label {
+    display: none;
+  }
+  .contents ol {
+    margin: 0;
+    flex-direction: row;
+    gap: 6px;
+    border-left: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .contents ol::-webkit-scrollbar {
+    display: none;
+  }
+  .contents a {
+    margin: 0;
+    padding: 5px 12px;
+    border: 1px solid var(--paper-line);
+    border-radius: 99px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .contents a.on {
+    background: var(--paper-ink);
+    border-color: var(--paper-ink);
+    color: var(--paper);
+  }
+  .contents a.on .contents-n {
+    color: rgba(246, 242, 234, 0.75);
+  }
+  .contents a {
+    gap: 7px;
+  }
+  .contents-n {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .chapter {
+    padding-top: 26px;
+  }
+  .result.sheet [id],
+  .chapter {
+    scroll-margin-top: 118px;
+  }
+}
+@media (max-width: 640px) {
+  .result.sheet {
+    margin: 4px -16px 0;
+    width: auto;
+    border-radius: 0;
+    padding: 20px 16px 26px;
+  }
+  .contents {
+    margin: 0 -16px;
+    padding: 8px 16px;
+  }
+  .exhibit-cap {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .exhibit-n {
+    padding-top: 0;
+  }
+  .exhibit-take {
+    grid-column: 1;
+  }
+  .exhibit-note {
+    margin-left: 0;
+  }
+  .chapter-head {
+    column-gap: 10px;
+  }
+  .dz-actions {
+    width: 100%;
+  }
+  .dz-mast-brand {
+    flex-basis: 100%;
+    margin-bottom: 4px;
+  }
+  .dz-mast > .dz-mast-brand + span::before {
+    content: none;
+  }
+}
+
+/* ---- print: the sheet is the page */
+@media print {
+  html,
+  body {
+    background: var(--paper) !important;
+  }
+  .result.sheet {
+    box-shadow: none;
+    border-radius: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0 10mm;
+  }
+  .chamber.mode-result .rail-slot,
+  .contents,
+  .dz-actions,
+  .share-pop {
+    display: none !important;
+  }
+  .sheet-body {
+    display: block;
+    margin-top: 6mm;
+  }
+  .chapter {
+    break-before: auto;
+  }
+  .chapter-head,
+  .exhibit-cap {
+    break-after: avoid;
+  }
+  /* the hero keeps its two columns on A4 (the phone layout would stack it to a page of its own), and
+     the verdict block may break between its parts rather than leave page 1 empty */
+  .paper .hero {
+    display: block;
+    break-inside: auto;
+  }
+  .paper .hero > * + * {
+    margin-top: 6mm;
+  }
+  .paper .hero-main {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8mm;
+  }
+  .paper .hero-left {
+    max-width: 44%;
+  }
+  .paper .stamp-label {
+    white-space: nowrap;
+    font-size: 19px;
+  }
+  /* whole sections may break now that they carry their folded detail; their small parts stay whole */
+  .paper .vitals,
+  .chapter,
+  .chapters,
+  .sheet-top,
+  .result-sec,
+  #claim,
+  #killers {
+    break-inside: auto;
+  }
+  .chapters,
+  .chapter,
+  .result-sec,
+  .exhibit-body {
+    display: block !important;
+  }
+  /* a fold whose content is a form has nothing to print */
+  .paper .disc:has(form) {
+    display: none !important;
+  }
+}
+
+/* ---- inks on paper: the chamber's light greens, reds and ambers become printing inks */
+.paper :is(b, span, em, strong, td, dd, p, i).good {
+  color: var(--ink-green);
+}
+.paper :is(b, span, em, strong, td, dd, p, i).bad {
+  color: var(--ink-red);
+}
+.paper :is(b, span, em, strong, td, dd, p, i).warn-txt {
+  color: var(--ink-amber);
+}
+.paper .tc-chip {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+}
+.paper .tc-chip.warn {
+  color: var(--ink-amber);
+  border-color: rgba(143, 90, 15, 0.4);
+}
+.paper .tc-chip.good {
+  color: var(--ink-green);
+  border-color: rgba(29, 107, 71, 0.4);
+}
+.paper .cl-transplant {
+  border-color: rgba(143, 90, 15, 0.35);
+  background: rgba(143, 90, 15, 0.04);
+}
+.paper .cl-transplant .micro {
+  color: var(--ink-amber);
+  font-weight: 650;
+}
+.paper .fd-sev {
+  font-family: var(--sans);
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.paper .fd-sev.critical {
+  color: var(--ink-red);
+}
+.paper .fd-sev.warning {
+  color: var(--ink-amber);
+}
+.paper .fd-sev.positive {
+  color: var(--ink-green);
+}
+.paper .fd-sev.info {
+  color: var(--paper-muted);
+}
+.paper .fd-rx-chip {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--blue);
+  border-color: rgba(47, 74, 120, 0.32);
+}
+.paper .fd-treat {
+  background: var(--paper-2);
+  border-color: var(--paper-line);
+  color: var(--paper-ink);
+}
+.paper .fd-treat:hover {
+  background: var(--paper-3);
+  border-color: var(--paper-ink);
+}
+.paper .fd-treat em {
+  font-family: var(--sans);
+  color: var(--paper-muted);
+}
+.paper .ev-sum {
+  font-family: var(--sans);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+.paper .ev-sum.good {
+  color: var(--ink-green);
+}
+.paper .ev-sum.bad {
+  color: var(--ink-red);
+}
+.paper .ev-sum.warn {
+  color: var(--ink-amber);
+}
+.paper .st-line.good i {
+  background: var(--ink-green);
+  box-shadow: none;
+}
+.paper .st-line.bad i {
+  background: var(--ink-red);
+  box-shadow: none;
+}
+.paper .st-line.good b {
+  color: var(--ink-green);
+}
+.paper .st-line.bad b {
+  color: var(--ink-red);
+}
+.paper .st-line.warn b {
+  color: var(--paper-ink-2);
+}
+.paper .bd {
+  font-family: var(--sans);
+}
+.paper .bd-good {
+  background: rgba(29, 107, 71, 0.1);
+  color: var(--ink-green);
+}
+.paper .bd-bad {
+  background: rgba(168, 38, 31, 0.09);
+  color: var(--ink-red);
+}
+.paper .bd-warn {
+  background: rgba(143, 90, 15, 0.1);
+  color: var(--ink-amber);
+}
+.paper .bd-info {
+  background: rgba(47, 74, 120, 0.09);
+  color: var(--blue);
+}
+.paper .bd-dim {
+  background: rgba(27, 26, 23, 0.06);
+  color: var(--paper-ink-2);
+}
+.paper .ms-i.t-info .ms-v {
+  color: var(--blue);
+}
+.paper .ms-i.t-good .ms-v {
+  color: var(--ink-green);
+}
+.paper .ms-i.t-warn .ms-v {
+  color: var(--ink-amber);
+}
+.paper .ms-i.t-bad .ms-v {
+  color: var(--ink-red);
+}
+.paper .jb pre {
+  background: var(--paper-2);
+  border-color: var(--paper-line-soft);
+  color: var(--paper-ink-2);
+}
+.paper .jb-copy {
+  background: var(--paper);
+  border: 1px solid var(--paper-line);
+}
+.paper .split-is {
+  background: rgba(47, 74, 120, 0.08);
+  border-right-color: rgba(47, 74, 120, 0.4);
+  color: var(--blue);
+  font-family: var(--sans);
+}
+.paper .split-ho {
+  background: rgba(29, 107, 71, 0.08);
+  color: var(--ink-green);
+  font-family: var(--sans);
+}
+.paper .dr-run,
+.paper .cl-go {
+  background: var(--paper-ink);
+  color: var(--paper);
+}
+.paper .dr-run:hover:not(:disabled),
+.paper .cl-go:hover:not(:disabled) {
+  filter: none;
+  background: #000000;
+}
+.paper .vit-fill {
+  box-shadow: none;
+}
+.paper .vit-def p.hint,
+.paper .vit-def b,
+.paper .vit-def-verdict {
+  font-family: var(--sans);
+  letter-spacing: 0.06em;
+}
+
+/* figures on paper: the strategy in ink blue, the market in warm grey, the holdout a light wash */
+.paper .eqc-ho {
+  fill: rgba(27, 26, 23, 0.05);
+}
+.paper .eqc-line.b {
+  stroke: #8d867a;
+  opacity: 1;
+}
+.paper .eqc-cursor {
+  stroke: rgba(27, 26, 23, 0.3);
+}
+.paper .eqc-ho-label {
+  background: rgba(246, 242, 234, 0.92);
+  color: var(--paper-muted);
+}
+.paper .lg-bh {
+  background: #8d867a;
+  opacity: 1;
+}
+.paper .fw-legend .lg-bar {
+  background: var(--blue);
+}
+.paper .fw-status.good b {
+  color: var(--ink-green);
+}
+.paper .fw-status.bad b {
+  color: var(--ink-red);
+}
+.paper .alert-kicker {
+  color: var(--ink-red);
+}
+/* the speed race's figure: ink, not a light gradient */
+.paper .race-x {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--paper-ink);
+  -webkit-text-fill-color: currentColor;
+}
+.paper .race-x i,
+.paper .race-x span {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}

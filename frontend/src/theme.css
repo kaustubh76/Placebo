@@ -1,0 +1,278 @@
+/* ==========================================================================
+   PLACEBO — chamber theme: warm black, ivory type, one restrained accent.
+   The trial runs in a dark chamber; every verdict is printed on paper (see dossier.css).
+   Loaded after styles.css and claim.css, so these rules win by order at equal specificity.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+  --ink: #0d0c0b;
+  --ink-2: #151412;
+  --line: rgba(242, 237, 228, 0.09);
+  --line-soft: rgba(242, 237, 228, 0.055);
+  --text: #f2ede4;
+  --text-2: #cdc6b9;
+  --muted: #9d9588;
+  --faint: #857e72;
+  /* live progress only (the running rail, a scene's active state): a quiet steel, never neon */
+  --blue: #8fa3c7;
+  --blue-2: #c4cfe2;
+  /* the paper every verdict is printed on, shared with dossier.css and the home exhibits */
+  --paper: #f6f2ea;
+  --paper-2: #efe9de;
+  --paper-3: #e6dfd1;
+  --paper-ink: #1b1a17;
+  --paper-ink-2: #3d3a33;
+  --paper-muted: #625d54;
+  --paper-line: rgba(27, 26, 23, 0.14);
+  --paper-line-soft: rgba(27, 26, 23, 0.08);
+  --ink-green: #1d6b47;
+  --ink-amber: #8f5a0f;
+  --ink-red: #a8261f;
+  --ink-slate: #4f5967;
+  --accent-italic: #e3d6bd;
+}
+
+body {
+  background: var(--ink);
+}
+
+a {
+  color: var(--text);
+}
+
+::selection {
+  background: rgba(242, 237, 228, 0.22);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 1.5px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* ---- labels: a quiet sans in small capitals, not a terminal's mono */
+.micro {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.075em;
+}
+
+.text-btn {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: var(--text-2);
+}
+.text-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+.text-btn.big {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+/* ---- the ground: no grid, no navy glow — a faint warm light from above and the grain */
+.spot {
+  background: radial-gradient(1200px 640px at 50% -14%, rgba(242, 228, 204, 0.07), transparent 72%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .spot {
+    background: radial-gradient(1200px 640px at 50% -14%, rgba(242, 228, 204, 0.05), transparent 72%);
+  }
+}
+.grain {
+  opacity: 0.045;
+}
+
+/* ---- the masthead */
+.strip {
+  background: linear-gradient(to bottom, rgba(13, 12, 11, 0.94) 40%, rgba(13, 12, 11, 0));
+}
+@keyframes strip-settle-warm {
+  to {
+    background-color: rgba(13, 12, 11, 0.86);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 var(--line-soft);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .strip {
+    animation-name: strip-settle-warm;
+  }
+}
+.strip-name {
+  font-weight: 650;
+  letter-spacing: 0.26em;
+  font-size: 12.5px;
+}
+.strip-nav {
+  gap: 24px;
+  margin-left: 10px;
+}
+.strip-link {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 450;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  color: var(--muted);
+}
+.strip-link.on::after {
+  bottom: -3px;
+  opacity: 0.6;
+}
+.strip-status {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 450;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.strip-dot {
+  background: #3fb27f;
+  box-shadow: none;
+}
+.strip-status.off .strip-dot {
+  box-shadow: none;
+}
+@media (max-width: 420px) {
+  .strip-nav {
+    gap: 12px;
+  }
+  .strip-link {
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 350px) {
+  .strip-nav {
+    gap: 8px;
+  }
+  .strip-link {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+
+.foot .micro {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+}
+
+/* ---- the home headline: ivory roman, a paper-toned italic */
+.idle-title span {
+  color: var(--accent-italic);
+}
+
+/* ---- the gate rail at rest: an ivory monitor line, no neon */
+.trace-base {
+  stroke: rgba(242, 237, 228, 0.2);
+}
+.trace-beat {
+  stroke: rgba(242, 237, 228, 0.78);
+  filter: none;
+}
+.trace-beat.hot {
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 4px rgba(242, 237, 228, 0.55));
+}
+.trace-sweep {
+  background: radial-gradient(closest-side, rgba(242, 237, 228, 0.12), rgba(242, 237, 228, 0.03) 55%, transparent);
+}
+.rail-label {
+  font-family: var(--sans);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.rail.idle .rail-label {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+}
+.rail-num {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+.rail.idle .rail-node:hover .rail-num {
+  color: var(--text);
+}
+.rail-caption {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+/* ---- the launcher: warm smoked glass, an ivory button */
+.launch {
+  background: linear-gradient(180deg, rgba(30, 28, 25, 0.86), rgba(20, 19, 17, 0.9));
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(242, 237, 228, 0.05);
+}
+.launch.expanded {
+  border-color: rgba(242, 237, 228, 0.2);
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(242, 237, 228, 0.05),
+    inset 0 1px 0 rgba(242, 237, 228, 0.05);
+}
+.launch-editor {
+  background: rgba(0, 0, 0, 0.32);
+}
+.launch-editor:focus-within {
+  border-color: rgba(242, 237, 228, 0.34);
+}
+.launch-gutter {
+  background: rgba(242, 237, 228, 0.02);
+}
+.specimen:hover,
+.specimen.on {
+  background: rgba(242, 237, 228, 0.05);
+}
+.fmt-detect,
+.settings-chip {
+  font-family: var(--sans);
+  font-weight: 500;
+}
+.settings-chip:hover,
+.settings-chip.on {
+  border-color: rgba(242, 237, 228, 0.22);
+  background: rgba(242, 237, 228, 0.035);
+}
+.launch-go {
+  background: var(--text);
+  color: var(--ink);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.launch-go:hover:not(:disabled) {
+  transform: scale(1.05);
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.launch-go:disabled {
+  opacity: 0.22;
+}
+.pop {
+  background: rgba(24, 22, 20, 0.97);
+}
+
+/* ---- the launcher's claim chips: the post's number in a paper tone */
+.feed-hook {
+  font-family: var(--mono);
+  color: var(--accent-italic);
+  background: rgba(227, 214, 189, 0.07);
+  border-color: rgba(227, 214, 189, 0.32);
+}
+.launch-hint {
+  letter-spacing: 0.02em;
+}

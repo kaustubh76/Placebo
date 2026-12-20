@@ -631,11 +631,12 @@ def _examples_without_translation(examples: list[dict]) -> list[dict]:
 
 @app.get("/api/showcase")
 async def showcase():
-    """One real stored run per verdict (protocol v2+, replayable), for the home page's verdict row."""
+    """The home page's real trials: one stored run per verdict (protocol v2+, replayable) with its
+    figures, the claims filed from posts, and the public ledger's totals."""
     from backend.pipeline import EVAL_POOL
-    from backend.showcase import showcase as real_runs
-    items = await asyncio.get_running_loop().run_in_executor(EVAL_POOL, real_runs)
-    return JSONResponse({"runs": items})
+    from backend.showcase import home
+    body = await asyncio.get_running_loop().run_in_executor(EVAL_POOL, home)
+    return JSONResponse(body)
 
 
 @app.get("/api/scoreboard")
@@ -782,8 +783,16 @@ def _boot_flags() -> str:
     launcher only reserves a "from the feed" row when there will be feed examples to fill it."""
     # only examples the launcher shows live fill the feed row: a recorded run opens from the note instead
     feed = 1 if any((e.get("claim") or {}).get("metric") and not e.get("recorded_trial_id") for e in _examples_list()) else 0
+    # the home headline's counts, right at first paint (a grouped count, not the scoreboard's parse)
+    try:
+        t = store.ledger_totals()
+        ledger = (f"window.PLACEBO_LEDGER={{\"trials\":{int(t['trials'])},\"no_better\":"
+                  f"{int(t['no_better_than_placebo'])},\"approved\":{int(t['approved'])},"
+                  f"\"failed_safety\":{int(t['failed_safety'])}}};")
+    except Exception:  # noqa: BLE001 - no ledger: the page falls back to its fixed headline
+        ledger = ""
     return (
-        f"<script>window.PLACEBO_HOSTED={1 if config.HOSTED else 0};"
+        f"<script>{ledger}window.PLACEBO_HOSTED={1 if config.HOSTED else 0};"
         f"window.PLACEBO_TRANSLATION_OFF={0 if translation_available() else 1};"
         f"window.PLACEBO_FEED={feed}</script>"
     )

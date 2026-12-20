@@ -162,7 +162,7 @@ Render's free plan in Singapore (Binance's market data refuses Render's Frankfur
 - **Recorded runs:** a copy without translation opens a Pine / Python / English example only through
   a real recorded run of it. `scripts/record_examples.py --base <local server>` files each example
   (with its post's claim) as a public trial on a full local server before a deploy, so the reel
-  claims and the home page's verdict row (`/api/showcase`) reach the hosted copy as real runs.
+  claims and the home page's stored trials (`/api/showcase`) reach the hosted copy as real runs.
 
 ## Model settings (from the measured T1–T8 harness)
 
@@ -247,7 +247,7 @@ Protocol **v2** (two-arm design) was registered on 2026-12-16, before any v2 cor
 | GET | `/api/trials` | Recent trials |
 | GET | `/api/scoreboard` | Public trials summary + totals |
 | GET | `/api/examples` | Built-in example strategies |
-| GET | `/api/showcase` | One real stored run per verdict (protocol v2+, replayable) for the home page |
+| GET | `/api/showcase` | The home page's stored trials: `{runs, claims, totals}` — a run per verdict with its figures and real control-arm distributions, the claims filed from posts, the public ledger's counts |
 | GET | `/api/health` | Health, model routing stats, sandbox mode, data availability |
 
 ## Repository layout
@@ -359,7 +359,7 @@ layer adds:
 - the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict;
 - a hosted claim check counted only when it re-runs a strategy.
 
-The suite is hermetic: no API keys, no network, no cached klines (139 tests).
+The suite is hermetic: no API keys, no network, no cached klines (145 tests).
 
 CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
 build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so

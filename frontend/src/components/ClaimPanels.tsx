@@ -243,7 +243,7 @@ export function KillersPanel({ killers, onOpenEvidence }: { killers: Killer[]; o
   return (
     <section className="result-sec" id="killers">
       <div className="sec-head">
-        <h2 className="micro">six ways a backtest lies</h2>
+        <h3 className="micro">six ways a backtest lies</h3>
         <span className="micro">
           the same evidence, in backtest-video terms · {flagged ? `${flagged} flagged` : "none flagged"}
         </span>
@@ -620,7 +620,7 @@ export function ClaimPanel({
   return (
     <section className={`result-sec cl-sec ${lead ? "lead" : "compact"}`} id="claim">
       <div className="sec-head">
-        <h2 className="micro">{lead ? "the claim, on trial" : "what a post would show"}</h2>
+        <h3 className="micro">{lead ? "the claim, on trial" : "what a post would show"}</h3>
         <span className="micro">same rules, re-run on this trial's bars · descriptive, the verdict does not move</span>
       </div>
 
@@ -668,7 +668,16 @@ export function ClaimPanel({
               {flagsBlock}
             </div>
           )}
-          {honest}
+          {hn && (
+            <div className="cl-disc">
+              <Disclosure
+                label="how many hidden tries can it absorb"
+                hint={hn.reliable && typeof hn.breakeven_n === "number" ? `up to ${bigN(hn.breakeven_n)}` : undefined}
+              >
+                {honest}
+              </Disclosure>
+            </div>
+          )}
           {exitBlock && (
             <div className="cl-disc">
               <Disclosure label="stops on closes vs inside the bar" hint={exitHint}>

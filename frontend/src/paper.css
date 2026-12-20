@@ -1,0 +1,206 @@
+/* ==========================================================================
+   PLACEBO — paper: where verdicts are printed.
+   `.paper` turns any block into a sheet: the chamber's tokens are redefined as paper and ink, so every
+   rule written against var(--text), var(--line), var(--green)… prints in ink inside it. Used by the
+   dossier (.result), the home page's exhibits and the claims register.
+   ========================================================================== */
+
+.paper {
+  --ink: var(--paper);
+  --ink-2: var(--paper-2);
+  --line: var(--paper-line);
+  --line-soft: var(--paper-line-soft);
+  --text: var(--paper-ink);
+  --text-2: var(--paper-ink-2);
+  --muted: var(--paper-muted);
+  --faint: #69645a;
+  --blue: #2f4a78;
+  --blue-2: #2f4a78;
+  --green: var(--ink-green);
+  --amber: var(--ink-amber);
+  --red: var(--ink-red);
+  --slate: var(--ink-slate);
+  color-scheme: light;
+  color: var(--paper-ink);
+  background: var(--paper);
+}
+.paper .good {
+  color: var(--ink-green);
+}
+.paper .bad {
+  color: var(--ink-red);
+}
+.paper .warn-txt {
+  color: var(--ink-amber);
+}
+.paper a {
+  color: var(--paper-ink);
+}
+.paper ::selection {
+  background: rgba(27, 26, 23, 0.14);
+}
+.paper button:focus-visible,
+.paper a:focus-visible,
+.paper input:focus-visible,
+.paper select:focus-visible,
+.paper textarea:focus-visible,
+.paper [role="button"]:focus-visible {
+  outline-color: var(--paper-ink);
+}
+.paper .mono,
+.paper code,
+.paper pre {
+  color: inherit;
+}
+
+/* ---- the ink stamp: pressed, slightly uneven, never a glowing badge */
+.ink-stamp,
+.paper .stamp {
+  --stamp-ink: var(--vcolor, var(--paper-ink));
+  display: inline-block;
+  border: 3px double var(--stamp-ink);
+  border-radius: 12px;
+  padding: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--stamp-ink);
+  transform: rotate(-4deg);
+  mix-blend-mode: multiply;
+  /* a fine speckle in the ink: the stamp reads as pressed on paper, not drawn on a screen */
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.15 1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.15 1.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-mask-size: 140px 140px;
+  mask-size: 140px 140px;
+}
+.ink-stamp-inner,
+.paper .stamp-inner {
+  border: 1.5px solid var(--stamp-ink);
+  border-radius: 8px;
+  color: var(--stamp-ink);
+}
+.ink-stamp-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 16px 8px;
+  text-align: center;
+}
+.ink-stamp-kicker,
+.paper .stamp-kicker {
+  font-family: var(--sans);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.ink-stamp-label {
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ink-stamp.md .ink-stamp-label {
+  font-size: 22px;
+}
+.ink-stamp-sub,
+.paper .stamp-sub {
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.ink-stamp-sub {
+  padding-top: 5px;
+  border-top: 1.5px solid currentColor;
+}
+.paper .stamp-rule {
+  opacity: 0.6;
+}
+.paper .stamp-emoji {
+  display: none;
+}
+@media (forced-colors: active) {
+  .ink-stamp,
+  .paper .stamp {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* ---- the placebo-group figure on paper: warm grey look-alikes, a dotted random arm, the strategy in
+   its verdict's ink; no glow anywhere */
+.paper .hx-grid span {
+  background: rgba(27, 26, 23, 0.07);
+}
+.paper .hx-bar.has {
+  background: #b8af9f;
+  box-shadow: none;
+}
+.paper .hx-col.ahead .hx-bar.has {
+  background: #a0978a;
+}
+.paper .hx-col.hover .hx-bar.has {
+  filter: brightness(0.9);
+}
+.paper .hx-null path {
+  fill: rgba(27, 26, 23, 0.035);
+  stroke: rgba(61, 58, 51, 0.75);
+  stroke-dasharray: 2 2;
+}
+.paper .hx-p95 {
+  border-left-color: rgba(61, 58, 51, 0.7);
+}
+.paper .hx-p95 span,
+.paper .hx-wash-label {
+  background: rgba(246, 242, 234, 0.94);
+  color: var(--paper-muted);
+}
+.paper .hx-wash {
+  background: linear-gradient(90deg, rgba(27, 26, 23, 0.05), rgba(27, 26, 23, 0.015));
+}
+.paper .hx-cand {
+  border-left: 2px solid var(--vcolor, var(--paper-ink));
+  box-shadow: none;
+}
+.paper .hx-flag {
+  background: var(--vcolor, var(--paper-ink));
+  color: #fffdf8;
+  box-shadow: none;
+  font-family: var(--sans);
+  letter-spacing: 0.06em;
+}
+.paper .hx-tip {
+  background: #fffdf8;
+  border-color: var(--paper-line);
+  color: var(--paper-ink-2);
+  box-shadow: 0 10px 26px rgba(27, 26, 23, 0.14);
+}
+.paper .hx-edge {
+  border-left-color: rgba(27, 26, 23, 0.28);
+}
+.paper .hx-axis {
+  font-family: var(--sans);
+}
+.paper .hx-legend .lg-bar {
+  background: #b8af9f;
+}
+.paper .lg-null {
+  border: 1px dashed rgba(61, 58, 51, 0.75);
+  background: rgba(27, 26, 23, 0.04);
+}
+.paper .lg-p95 {
+  border-left-color: rgba(61, 58, 51, 0.75);
+}
+.paper .hx-p95 span,
+.paper .hx-wash-label {
+  font-family: var(--sans);
+  font-weight: 550;
+  letter-spacing: 0.06em;
+}

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import type { DependencyList } from "react";
 import { prefersReducedMotion } from "./format";
@@ -237,4 +238,28 @@ export function useHashLanding(ready: boolean): void {
       window.removeEventListener("hashchange", onHash);
     };
   }, [ready]);
+}
+
+/** True while the page is printed or saved as a PDF: folded detail opens so the paper copy has all
+ *  of it. `beforeprint` is answered synchronously (flushSync) so the print snapshot already includes
+ *  the opened content; the print media query covers engines that skip the event. */
+export function usePrinting(): boolean {
+  const [printing, setPrinting] = useState(
+    () => typeof window !== "undefined" && !!window.matchMedia?.("print").matches,
+  );
+  useEffect(() => {
+    const on = () => flushSync(() => setPrinting(true));
+    const off = () => setPrinting(false);
+    const mq = window.matchMedia?.("print");
+    const onMq = (e: MediaQueryListEvent) => (e.matches ? on() : off());
+    window.addEventListener("beforeprint", on);
+    window.addEventListener("afterprint", off);
+    mq?.addEventListener?.("change", onMq);
+    return () => {
+      window.removeEventListener("beforeprint", on);
+      window.removeEventListener("afterprint", off);
+      mq?.removeEventListener?.("change", onMq);
+    };
+  }, []);
+  return printing;
 }
