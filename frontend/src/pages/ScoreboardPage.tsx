@@ -13,6 +13,7 @@ import { PageBar, SearchField } from "../ui/PageBar";
 import { Select } from "../ui/Popover";
 import { Segmented } from "../ui/Segmented";
 import { useListNav } from "../ui/shortcuts";
+import { VerdictWall } from "../components/VerdictWall";
 
 type Filter = "ALL" | VerdictCode;
 
@@ -368,6 +369,31 @@ export function ScoreboardPage() {
         </div>
       )}
 
+      {data && totals && rows.length > 0 && (
+        <VerdictWall
+          title="Every public trial"
+          tiles={(() => {
+            const kept = new Set(filtered.map((r) => r.id));
+            return rows.map((r) => ({
+              key: r.id,
+              tone: verdictColor(r.verdict),
+              mark: COIN(r.asset).slice(0, 1),
+              label: `${verdictShort(r.verdict)}: ${r.family || `${r.format} strategy`}, ${COIN(r.asset)} ${r.timeframe}. Peek`,
+              tip: `${r.family || `${r.format} strategy`}\n${COIN(r.asset)} ${r.timeframe} · ${verdictShort(r.verdict)}${r.diagnosis ? ` · ${r.diagnosis}` : ""}`,
+              on: kept.has(r.id),
+            }));
+          })()}
+          legend={FILTERS.map((f) => ({
+            key: f.key,
+            label: f.key === "ALL" ? "All" : f.key === "NO_BETTER_THAN_PLACEBO" ? "No better" : f.key === "FAILED_SAFETY" ? "Safety" : f.label[0].toUpperCase() + f.label.slice(1),
+            tone: f.key === "ALL" ? undefined : verdictColor(f.key),
+            count: countOf(f.key),
+            active: filter === f.key,
+            onClick: () => setView({ filter: f.key }),
+          }))}
+          onOpen={(id) => setView({ peek: id })}
+        />
+      )}
       {data && totals && totals.trials > 0 && (
         <div className="ltable" role="table" aria-label="Public trials" aria-rowcount={filtered.length}>
           <div className="lrow lhead" role="row">
@@ -397,7 +423,7 @@ export function ScoreboardPage() {
               <span className="lrow-verdict" role="cell" style={{ color: verdictColor(r.verdict) }}>
                 <i />
                 <span className="lrow-verdict-txt">
-                  {verdictShort(r.verdict)}
+                  <b className="lrow-pill">{verdictShort(r.verdict)}</b>
                   {r.diagnosis && <em className="lrow-diag">{r.diagnosis}</em>}
                 </span>
               </span>
@@ -447,7 +473,17 @@ export function ScoreboardPage() {
                 <Button size="sm" variant="ghost" iconOnly icon={<IconPlay />} label={`Replay trial ${r.id} (p)`} onClick={() => replay(r)} />
                 <Button size="sm" variant="ghost" iconOnly icon={<IconPeek />} label={`Peek at trial ${r.id} (space)`} onClick={() => setView({ peek: r.id })} />
                 <Button size="sm" variant="ghost" iconOnly icon={<IconCopy />} label={`Copy the link to trial ${r.id} (c)`} onClick={() => void copyLink(r)} />
-                <Button size="sm" variant="ghost" iconOnly icon={<IconArrowRight />} label={`Open the dossier of trial ${r.id} (enter)`} onClick={() => open(r)} />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="ract-open"
+                  iconRight={<IconArrowRight />}
+                  aria-label={`Open the dossier of trial ${r.id} (enter)`}
+                  tip="Open the dossier (enter)"
+                  onClick={() => open(r)}
+                >
+                  Open
+                </Button>
               </span>
             </div>
           ))}

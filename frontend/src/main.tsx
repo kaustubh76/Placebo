@@ -13,6 +13,7 @@ import "./ui.css";
 import "./instrument.css";
 import "./living.css";
 import "./builder.css";
+import "./lists.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

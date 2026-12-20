@@ -1,0 +1,325 @@
+/* ==========================================================================
+   PLACEBO — lists (Ledger, Library, Forward): actions you can see, a chart above each list that filters it,
+   rows that answer the pointer. Prefixes: vw- (verdict wall), fsc- (forward scatter). Loaded after builder.css.
+   ========================================================================== */
+
+/* ---- row actions are always there, quieter until the row is under the pointer */
+.ract,
+:is(tr, .row):hover .ract,
+:is(tr, .row):focus-within .ract {
+  opacity: 1;
+}
+.ract .btn-ghost {
+  color: var(--muted);
+}
+:is(tr, .row):hover .ract .btn-ghost,
+[data-selected] .ract .btn-ghost {
+  color: var(--text-2);
+}
+.ract-open {
+  margin-left: 4px;
+}
+@media (min-width: 1200px) {
+  .lrow {
+    grid-template-columns: minmax(150px, 200px) minmax(0, 1.6fr) 84px 132px 76px 68px 118px 192px;
+  }
+}
+@media (max-width: 1199px) {
+  .ract-open .btn-lb {
+    display: none;
+  }
+  .ract-open {
+    width: 32px;
+    padding: 0;
+  }
+}
+
+/* ---- ledger rows: a verdict pill, a lit edge in the verdict's colour */
+.lrow.link {
+  transition:
+    background var(--t-fast),
+    box-shadow var(--t-fast);
+}
+.lrow.link:hover {
+  background: rgba(139, 108, 255, 0.06);
+  box-shadow: inset 3px 0 0 var(--c, var(--accent));
+}
+.lrow-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c, #8b6cff) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c, #8b6cff) 42%, transparent);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+
+/* ---- the verdict wall */
+.vw,
+.fsc {
+  margin: 6px 0 14px;
+  padding: 12px 14px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(214, 206, 255, 0.12);
+  background: linear-gradient(180deg, rgba(36, 30, 64, 0.42), rgba(17, 15, 31, 0.5));
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+.vw-head,
+.fsc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.vw-k {
+  font: 650 11px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbbcff;
+}
+.vw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vw-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 206, 255, 0.16);
+  background: rgba(236, 232, 255, 0.04);
+  color: var(--text-2);
+  font: 550 12.5px/1 var(--sans);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast),
+    background var(--t-fast),
+    color var(--t-fast);
+}
+.vw-leg i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 8px var(--tone);
+}
+.vw-leg b {
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.vw-leg:hover {
+  border-color: rgba(167, 142, 255, 0.5);
+  color: var(--text);
+}
+.vw-leg.on {
+  border-color: color-mix(in srgb, var(--tone, #8b6cff) 70%, transparent);
+  background: color-mix(in srgb, var(--tone, #8b6cff) 18%, transparent);
+  color: var(--text);
+}
+.vw-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vw-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: var(--tone);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 14px -6px var(--tone);
+  color: rgba(10, 9, 19, 0.82);
+  font: 700 11px/1 var(--mono);
+  cursor: pointer;
+  transition:
+    transform var(--t-med) var(--ease-out),
+    opacity var(--t-med),
+    box-shadow var(--t-med);
+}
+.vw-tile:hover {
+  transform: translateY(-2px) scale(1.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 10px 22px -6px var(--tone);
+}
+.vw-tile.dim {
+  opacity: 0.24;
+  box-shadow: none;
+}
+.vw-tile.dim:hover {
+  opacity: 0.7;
+}
+.vw-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ---- the forward scatter */
+.fsc-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 450 12px/1.3 var(--sans);
+  color: var(--muted);
+}
+.fsc-diag-key {
+  width: 18px;
+  height: 0;
+  border-top: 1.5px dashed rgba(203, 188, 255, 0.7);
+  transform: rotate(-30deg);
+}
+.fsc-plot {
+  position: relative;
+  height: 210px;
+  margin: 4px 8px 22px 8px;
+}
+.fsc-axes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fsc-axes line {
+  stroke: rgba(214, 206, 255, 0.22);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.fsc-axes .fsc-diag {
+  stroke: rgba(203, 188, 255, 0.55);
+  stroke-dasharray: 5 5;
+}
+.fsc-ax {
+  position: absolute;
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.fsc-ax-x {
+  right: 0;
+  bottom: -20px;
+}
+.fsc-ax-y {
+  left: 4px;
+  top: -2px;
+}
+.fsc-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity var(--t-med);
+}
+.fsc-dot::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 2px solid rgba(10, 9, 19, 0.85);
+  background: var(--tone);
+  box-shadow:
+    0 0 0 1px var(--tone),
+    0 0 14px -2px var(--tone);
+  transition: transform var(--t-med) var(--ease-out);
+}
+.fsc-dot.many::before {
+  inset: 1px;
+}
+.fsc-dot span {
+  position: relative;
+  font: 700 10.5px/1 var(--mono);
+  color: rgba(10, 9, 19, 0.9);
+}
+.fsc-dot:hover {
+  z-index: 2;
+}
+.fsc-dot:hover::before {
+  transform: scale(1.25);
+}
+.fsc-dot.dim {
+  opacity: 0.22;
+}
+
+/* ---- library cells: they tilt toward you and say they open */
+.lib-cell {
+  transition:
+    transform var(--t-med) var(--ease-out),
+    box-shadow var(--t-med),
+    border-color var(--t-fast);
+}
+.lib-cell:hover {
+  transform: perspective(700px) rotateX(3deg) translateY(-2px);
+  box-shadow: 0 16px 34px -20px rgba(70, 40, 200, 0.8);
+}
+.lib-cell::after {
+  content: "Open ↗";
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(139, 108, 255, 0.22);
+  color: #e3dcff;
+  font: 600 11px/1 var(--sans);
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity var(--t-fast),
+    transform var(--t-fast);
+  pointer-events: none;
+}
+.lib-cell:hover::after,
+.lib-cell:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- forward rows: status cells glow when they matter */
+.fwp-tbl td.good {
+  text-shadow: 0 0 12px rgba(43, 189, 126, 0.35);
+}
+.fwp-tbl td.bad {
+  text-shadow: 0 0 14px rgba(255, 95, 102, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vw-tile,
+  .fsc-dot::before,
+  .lib-cell {
+    transition: none;
+  }
+  .vw-tile:hover,
+  .fsc-dot:hover::before,
+  .lib-cell:hover {
+    transform: none;
+  }
+}
+.motion-reduce .vw-tile:hover,
+.motion-reduce .fsc-dot:hover::before,
+.motion-reduce .lib-cell:hover {
+  transform: none;
+}
