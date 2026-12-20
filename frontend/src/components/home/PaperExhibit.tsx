@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { gateDigits } from "../../flow";
 import { fmtDay, fmtNum, safetyRuleWords, verdictColor } from "../../format";
@@ -157,11 +158,28 @@ export function GatesPlate({ run, kicker }: { run: ShowcaseRun; kicker: string }
 export function SafetyPlate({ run, kicker }: { run: ShowcaseRun; kicker: string }) {
   const s = run.figures?.safety;
   const rule = safetyRuleWords(s?.rule);
+  // a long source line scrolls sideways: the <pre> is focusable so a keyboard can scroll it, and the
+  // right-edge fade shows only while there is still code past the right edge
+  const preRef = useRef<HTMLPreElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = preRef.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    el.addEventListener("scroll", check, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", check);
+    };
+  }, [s?.code]);
   return (
     <Plate run={run} kicker={kicker}>
       {s?.code ? (
-        <figure className="plate-code">
-          <pre>
+        <figure className={`plate-code${more ? " has-more" : ""}`}>
+          <pre ref={preRef} tabIndex={0} role="region" aria-label="strategy source, scrolls sideways">
             <span className="pc-ln" aria-label={`line ${s.line}`}>
               {s.line}
             </span>

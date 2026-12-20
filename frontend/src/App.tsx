@@ -80,12 +80,20 @@ export function App() {
   } else {
     content = (
       <div className="chamber">
-        <div className="fatal">
-          <span className="micro bad">404</span>
-          <h1>That page does not exist.</h1>
-          <Link to="/" className="text-btn big">
-            ← back to the trial chamber
-          </Link>
+        <div className="nf">
+          <span className="micro">404 · not on the record</span>
+          <h1 className="nf-title">
+            That page <em>does not exist.</em>
+          </h1>
+          <p className="nf-sub">The address is wrong, or the trial is no longer on the public record.</p>
+          <div className="nf-links">
+            <Link to="/" className="text-btn big">
+              put a strategy on trial →
+            </Link>
+            <Link to="/scoreboard" className="text-btn big">
+              read the ledger →
+            </Link>
+          </div>
         </div>
       </div>
     );

@@ -452,6 +452,14 @@
   color: var(--paper-muted);
   user-select: none;
 }
+.plate-code.has-more pre {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
+}
+.plate-code pre:focus-visible {
+  outline: 1.5px solid var(--paper-ink);
+  outline-offset: 2px;
+}
 .plate-code code {
   color: var(--paper-ink);
   text-decoration: underline wavy var(--ink-red);

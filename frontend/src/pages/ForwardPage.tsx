@@ -169,9 +169,13 @@ export function ForwardPage() {
                   <td className="num" data-label="buy & hold">
                     {fmtSignedPct(r.bh_return, 1)}
                   </td>
-                  <td data-label="position" title={r.since ? `${r.position ?? ""} since ${fmtDate(r.since)}`.trim() : undefined}>
+                  <td
+                    data-label="position"
+                    className="fwp-pos"
+                    title={r.since ? `${(r.position ?? "").toLowerCase()} since ${fmtDate(r.since)}`.trim() : undefined}
+                  >
                     {r.position ? r.position.toLowerCase() : "—"}
-                    {r.since ? <span className="micro"> · since {String(fmtDate(r.since)).split(",")[0]}</span> : null}
+                    {r.since ? <span className="fwp-since"> since {String(fmtDate(r.since)).split(",")[0]}</span> : null}
                   </td>
                   <td className={TONE[r.status ?? ""] ?? ""} data-label="vs its backtest">
                     {r.status ? (
@@ -192,11 +196,14 @@ export function ForwardPage() {
         </div>
       )}
       {data?.feed && tableReady && (
-        <p className="dr-foot micro">
-          live feed: {fmtInt(data.feed.fetches)} fetches · {fmtInt(data.feed.bars_added)} bars added ·{" "}
-          {fmtInt(data.feed.errors)} errors
-          {data.feed.last_ok ? ` · last ok ${timeAgo(data.feed.last_ok)}` : ""}
-          {data.loop?.last_error ? ` · last error: ${data.loop.last_error}` : ""}
+        <p className={`fwp-feed ${data.feed.errors > 0 ? "bad" : "good"}`}>
+          <i aria-hidden="true" />
+          <span>
+            Live feed · {fmtInt(data.feed.fetches)} fetches · {fmtInt(data.feed.bars_added)} bars added ·{" "}
+            {fmtInt(data.feed.errors)} errors
+            {data.feed.last_ok ? ` · last ok ${timeAgo(data.feed.last_ok)}` : ""}
+            {data.loop?.last_error ? ` · last error: ${data.loop.last_error}` : ""}
+          </span>
         </p>
       )}
     </div>

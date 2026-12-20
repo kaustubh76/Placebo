@@ -122,8 +122,12 @@ export function EquityChart({ report, height = 220 }: { report: TrialReport; hei
           {hover !== null && <line className="eqc-cursor" x1={model.x(hi)} x2={model.x(hi)} y1="0" y2="100" vectorEffect="non-scaling-stroke" />}
         </svg>
         {model.ho > 0 && (
-          <span className="eqc-ho-label micro" style={{ left: `${model.x(model.ho)}%` }}>
-            unseen holdout →
+          // near the right edge the label anchors to the plot's end instead of running off the page
+          <span
+            className="eqc-ho-label micro"
+            style={model.x(model.ho) > 60 ? { right: 0, marginLeft: 0 } : { left: `${model.x(model.ho)}%` }}
+          >
+            unseen holdout{model.x(model.ho) > 60 ? "" : " →"}
           </span>
         )}
       </div>

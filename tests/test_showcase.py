@@ -225,8 +225,8 @@ def test_served_page_carries_the_ledger_at_first_paint(tmp_path, monkeypatch):
     flags = app_mod._boot_flags()
     assert flags.startswith('<script>window.PLACEBO_LEDGER={"trials":2,"no_better":1,"approved":1,'
                             '"failed_safety":0};window.PLACEBO_HOSTED=')
-    # the older flags keep their order and their ending
-    assert "window.PLACEBO_FEED=0</script>" in flags
+    # the older flags keep their order; the recorded-run chips follow as a JSON list
+    assert "window.PLACEBO_FEED=0;window.PLACEBO_RECORDED=[]</script>" in flags
 
 
 def test_trials_are_named_from_their_own_source(tmp_path, monkeypatch):

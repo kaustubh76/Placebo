@@ -137,10 +137,26 @@ def test_boot_flags_in_served_page(hosted, tmp_path, monkeypatch):
     (dist / "index.html").write_text("<!DOCTYPE html><html><head><title>x</title></head><body></body></html>")
     monkeypatch.setattr(app_mod, "_DIST", dist)
     page = c.get("/").text
-    assert "window.PLACEBO_HOSTED=1;window.PLACEBO_TRANSLATION_OFF=1;window.PLACEBO_FEED=0</script>" in page
+    assert "window.PLACEBO_HOSTED=1;window.PLACEBO_TRANSLATION_OFF=1;window.PLACEBO_FEED=0;window.PLACEBO_RECORDED=[]</script>" in page
     # a claim-carrying example turns the feed flag on
     monkeypatch.setattr(app_mod, "_examples_list", lambda: [{"id": "reel", "claim": {"metric": "total_return_pct", "value": 44.54}}])
-    assert "window.PLACEBO_FEED=1</script>" in app_mod._boot_flags()
+    assert "window.PLACEBO_FEED=1;" in app_mod._boot_flags()
+    # a recorded example ships its id, title and claim hook (never its source) so the chips are
+    # complete at first paint on a cold visit
+    monkeypatch.setattr(app_mod, "_examples_list", lambda: [
+        {"id": "rec", "title": "SMA cross", "format": "python", "asset": "BTCUSDT", "timeframe": "1h",
+         "description": "clean", "recorded_trial_id": "abc123def456", "source": "THE-SOURCE",
+         "claim": {"metric": "total_return_pct", "value": 44.54}},
+    ])
+    flags = app_mod._boot_flags()
+    assert '"recorded_trial_id":"abc123def456"' in flags and '"title":"SMA cross"' in flags
+    assert "THE-SOURCE" not in flags
+    # a title that tries to close the script tag is escaped, so the page has exactly one </script>
+    monkeypatch.setattr(app_mod, "_examples_list", lambda: [
+        {"id": "rec", "title": "</script><script>alert(1)</script>", "recorded_trial_id": "abc123def456"},
+    ])
+    flags = app_mod._boot_flags()
+    assert flags.count("</script>") == 1 and "\\u003c/script>" in flags
     # a trial page's link preview carries the flags too
     store.create_trial("boot00000001", {"source": "x", "format": "dsl", "asset": "BTCUSDT", "timeframe": "1d"})
     store.finish_trial("boot00000001", {"verdict": {"code": "APPROVED", "label": "Approved"}, "stats": {}})

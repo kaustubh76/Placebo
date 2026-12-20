@@ -782,7 +782,15 @@ def _boot_flags() -> str:
     return: a hosted copy can show its note and its honest launch hint from the first paint, and the
     launcher only reserves a "from the feed" row when there will be feed examples to fill it."""
     # only examples the launcher shows live fill the feed row: a recorded run opens from the note instead
-    feed = 1 if any((e.get("claim") or {}).get("metric") and not e.get("recorded_trial_id") for e in _examples_list()) else 0
+    examples = _examples_list()
+    feed = 1 if any((e.get("claim") or {}).get("metric") and not e.get("recorded_trial_id") for e in examples) else 0
+    # the hosted note's recorded-run chips, with their titles and claim hooks, so the row is complete at
+    # first paint instead of pushing the page down when /api/examples answers (ids and copy only)
+    recorded = [
+        {k: e.get(k) for k in ("id", "title", "format", "asset", "timeframe", "description", "recorded_trial_id", "claim")}
+        for e in examples
+        if e.get("recorded_trial_id")
+    ]
     # the home headline's counts, right at first paint (a grouped count, not the scoreboard's parse)
     try:
         t = store.ledger_totals()
@@ -794,7 +802,8 @@ def _boot_flags() -> str:
     return (
         f"<script>{ledger}window.PLACEBO_HOSTED={1 if config.HOSTED else 0};"
         f"window.PLACEBO_TRANSLATION_OFF={0 if translation_available() else 1};"
-        f"window.PLACEBO_FEED={feed}</script>"
+        f"window.PLACEBO_FEED={feed};"
+        f"window.PLACEBO_RECORDED={json.dumps(recorded, separators=(',', ':')).replace('<', chr(92) + 'u003c')}</script>"
     )
 
 

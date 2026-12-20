@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BOOT_TRANSLATION_OFF, getExamples, getHealth, getShowcase, knownExamples } from "../api";
+import { BOOT_TRANSLATION_OFF, bootRecorded, getExamples, getHealth, getShowcase, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
 import { exampleHook } from "../components/ClaimPanels";
 import { HomeHero } from "../components/home/HomeHero";
@@ -30,7 +30,8 @@ export function TrialPage() {
   const runner = useTrialRunner();
   const { run, startLive, attach, replay, reset } = runner;
   const { query } = useRoute();
-  const [examples, setExamples] = useState<ExampleStrategy[]>(knownExamples);
+  // a cold visit starts from the chips the server wrote into the page, a warm one from the cache
+  const [examples, setExamples] = useState<ExampleStrategy[]>(() => knownExamples().length ? knownExamples() : bootRecorded());
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastSource, setLastSource] = useState("");
   const [lastClaim, setLastClaim] = useState<ClaimSpec | null>(null);

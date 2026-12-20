@@ -32,12 +32,28 @@ declare global {
     PLACEBO_HOSTED?: number;
     PLACEBO_TRANSLATION_OFF?: number;
     PLACEBO_FEED?: number;
+    PLACEBO_RECORDED?: unknown;
     PLACEBO_LEDGER?: { trials: number; no_better: number; approved: number; failed_safety: number };
   }
 }
 export const BOOT_TRANSLATION_OFF = typeof window !== "undefined" && window.PLACEBO_TRANSLATION_OFF === 1;
 /** false only when the server said at first paint that no example carries a claim (no feed row to reserve) */
 export const BOOT_HAS_FEED = typeof window === "undefined" || window.PLACEBO_FEED !== 0;
+
+/** The hosted note's recorded-run chips, written into the page by the backend: complete at first
+ *  paint on a cold visit, so the row never pushes the page down when /api/examples answers. */
+export function bootRecorded(): ExampleStrategy[] {
+  const v = typeof window !== "undefined" ? window.PLACEBO_RECORDED : null;
+  if (!Array.isArray(v)) return [];
+  const out: ExampleStrategy[] = [];
+  for (const e of v) {
+    const x = e as Partial<ExampleStrategy> | null;
+    if (x && typeof x.id === "string" && typeof x.title === "string" && typeof x.recorded_trial_id === "string" && x.recorded_trial_id) {
+      out.push({ ...x, source: "", format: x.format ?? "python", asset: x.asset ?? "", timeframe: x.timeframe ?? "", description: x.description ?? "" } as ExampleStrategy);
+    }
+  }
+  return out;
+}
 /** The public ledger's counts at first paint (the home headline), or null when the page has none. */
 export const BOOT_LEDGER: { trials: number; no_better: number; approved: number; failed_safety: number } | null =
   typeof window !== "undefined" &&
