@@ -5,7 +5,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { copyText, verdictColor, verdictShort } from "../../format";
 import { toast } from "../../hooks";
 import type { TrialReport } from "../../types";
-import { Button } from "../../ui/Button";
+import { Button, cx } from "../../ui/Button";
+import { ROMAN, goToChapter, useActiveChapter, type ChapterItem } from "./Chapters";
 import { IconChevronDown, IconCopy, IconDoctor, IconPlay, IconPrinter, IconTrend } from "../../ui/icons";
 
 export function DossierDock({
@@ -14,14 +15,18 @@ export function DossierDock({
   onReplay,
   canDoctor,
   canLive,
+  chapters = [],
 }: {
   trialId: string;
   report: TrialReport;
   onReplay?: () => void;
   canDoctor: boolean;
   canLive: boolean;
+  /** the dossier's chapters: the dock carries them as a jump bar */
+  chapters?: ChapterItem[];
 }) {
   const [show, setShow] = useState(false);
+  const [chapter, setChapter] = useActiveChapter(chapters);
   const reduce = useReducedMotion();
   useEffect(() => {
     const mast = document.querySelector(".dz-mast");
@@ -55,6 +60,24 @@ export function DossierDock({
             {report.verdict?.diagnosis?.title && <span className="dock-diag">{report.verdict.diagnosis.title}</span>}
             <span className="mono dock-tid">{trialId}</span>
           </span>
+          {chapters.length > 1 && (
+            <nav className="dock-ch" aria-label="Chapters">
+              {chapters.map((c, k) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={cx("dock-ch-b", chapter === c.id && "on")}
+                  aria-current={chapter === c.id ? "true" : undefined}
+                  onClick={() => goToChapter(c.id, setChapter)}
+                >
+                  <span className="dock-ch-n" aria-hidden="true">
+                    {ROMAN[k] ?? k + 1}
+                  </span>
+                  {c.label}
+                </button>
+              ))}
+            </nav>
+          )}
           <span className="dock-grow" />
           {onReplay && (
             <Button size="sm" variant="secondary" icon={<IconPlay />} onClick={onReplay}>

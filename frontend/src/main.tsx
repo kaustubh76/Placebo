@@ -15,6 +15,7 @@ import "./living.css";
 import "./builder.css";
 import "./lists.css";
 import "./chamber.css";
+import "./cards.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

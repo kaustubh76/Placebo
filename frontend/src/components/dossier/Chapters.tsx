@@ -66,12 +66,11 @@ export function Exhibit({
   );
 }
 
-/** The dossier's contents: a sticky column on wide screens, a sticky chapter bar on narrow ones. The
- *  chapter in view is marked; a click scrolls to it and records it in the URL (no history entry). */
-export function Contents({ items }: { items: ChapterItem[] }) {
+/** The chapter in view, in reading order: the first one inside a band near the top of the screen. Shared by the
+ *  contents column and the dock's chapter pills, so they always agree. */
+export function useActiveChapter(items: ChapterItem[]): [string, (id: string) => void] {
   const [active, setActive] = useState<string>(items[0]?.id ?? "");
   const key = items.map((i) => i.id).join("|");
-
   useEffect(() => {
     const els = items.map((i) => document.getElementById(i.id)).filter((e): e is HTMLElement => !!e);
     if (!els.length || typeof IntersectionObserver === "undefined") return;
@@ -82,7 +81,6 @@ export function Contents({ items }: { items: ChapterItem[] }) {
           if (e.isIntersecting) visible.add(e.target.id);
           else visible.delete(e.target.id);
         }
-        // the first chapter (in reading order) inside the band near the top of the screen
         const first = items.find((i) => visible.has(i.id));
         if (first) setActive(first.id);
       },
@@ -92,18 +90,27 @@ export function Contents({ items }: { items: ChapterItem[] }) {
     return () => io.disconnect();
     // items are rebuilt each render; their ids are the real dependency
   }, [key]);
+  return [active, setActive];
+}
 
-  const go = (id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
-    setActive(id);
-    try {
-      window.history.replaceState(window.history.state, "", `#${id}`);
-    } catch {
-      // history unavailable: the jump itself still works
-    }
-  };
+/** Scrolls to a chapter and records it in the URL (no history entry). */
+export function goToChapter(id: string, mark?: (id: string) => void) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  mark?.(id);
+  try {
+    window.history.replaceState(window.history.state, "", `#${id}`);
+  } catch {
+    // history unavailable: the jump itself still works
+  }
+}
+
+/** The dossier's contents: a sticky column on wide screens, a sticky chapter bar on narrow ones. The
+ *  chapter in view is marked; a click scrolls to it and records it in the URL (no history entry). */
+export function Contents({ items }: { items: ChapterItem[] }) {
+  const [active, setActive] = useActiveChapter(items);
+  const go = (id: string) => goToChapter(id, setActive);
 
   return (
     <nav className="contents" aria-label="Dossier contents">

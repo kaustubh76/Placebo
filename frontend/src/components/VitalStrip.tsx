@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { gateDigits, gateLabel } from "../flow";
+import { gateDigits, gateLabel, gateQuestion } from "../flow";
+import { usePrinting } from "../hooks";
+import { Button } from "../ui/Button";
+import { IconChevronDown } from "../ui/icons";
+import { goToChapter } from "./dossier/Chapters";
 import { fmtNum } from "../format";
 import { EASE_OUT } from "../motion";
 import type { TrialReport } from "../types";
@@ -77,51 +81,132 @@ export function VitalStrip({ report, settled = false }: { report: TrialReport; s
 
 const COUNT_WORD: Record<number, string> = { 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight" };
 
+/** Where each gate's evidence sits in the dossier ("See the evidence"). */
+const GATE_HOME: Record<string, string> = {
+  E1: "lookalikes",
+  E2: "lookalikes",
+  E3: "exhibits",
+  E4: "edge",
+  E5: "lookalikes",
+  E6: "lookalikes",
+  rank: "lookalikes",
+};
+
 function GateStrip({ report, settled }: { report: TrialReport; settled: boolean }) {
   const { vitals, defs } = gateVitals(report);
   const nGates = report.verdict?.gates?.length ?? 0;
   const gatesWord = `${COUNT_WORD[nGates] ?? nGates} pre-registered gates`;
-  const [active, setActive] = useState<string | null>(null);
-  const cur = vitals.find((v) => v.key === active) ?? null;
-  const tone = cur?.pass === true ? "good" : cur?.pass === false ? "bad" : "dim";
-  const verdictOn = (v: Vital) =>
-    v.key === "rank"
-      ? `this trial: ${v.display}`
-      : `this trial: ${v.value === null ? "n/a" : fmtNum(v.value, v.digits)} — ${v.pass ? "passes" : "fails"}`;
+  // one gate open at a time: its card sits under the strip; printing opens every card
+  const [open, setOpen] = useState<string | null>(null);
+  const printing = usePrinting();
+  const reduce = useReducedMotion();
+  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
+  const cur = vitals.find((v) => v.key === open) ?? null;
+  const close = () => {
+    const k = vitals.findIndex((v) => v.key === open);
+    setOpen(null);
+    tiles.current[k]?.focus();
+  };
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    const i = tiles.current.findIndex((t) => t === document.activeElement);
+    if (e.key === "Escape" && open) {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (i < 0 || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    e.preventDefault();
+    const n = vitals.length;
+    tiles.current[(i + (e.key === "ArrowRight" ? 1 : -1) + n) % n]?.focus();
+  };
   return (
-    <div className="vitals-wrap" onMouseLeave={() => setActive(null)}>
+    <div className="vitals-wrap" onKeyDown={onKey}>
       <section className="vitals v2" aria-label={`The ${gatesWord}`}>
         {vitals.map((v, i) => (
           <VitalCell
             key={v.key}
+            ref={(el) => {
+              tiles.current[i] = el;
+            }}
             v={v}
             index={i}
-            active={active === v.key}
+            open={open === v.key}
             settled={settled}
-            onActivate={() => setActive(v.key)}
+            onToggle={() => setOpen((o) => (o === v.key ? null : v.key))}
           />
         ))}
       </section>
-      <div className="vit-def" aria-live="polite">
-        <AnimatePresence initial={false}>
-          <motion.p
-            key={cur?.key ?? "hint"}
-            className={cur ? "" : "hint"}
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.22, ease: EASE_OUT }}
-          >
-            {cur ? (
-              <>
-                <b>{cur.label}</b> {defs[cur.key]} <span className={`vit-def-verdict ${tone}`}>{verdictOn(cur)}</span>
-              </>
-            ) : (
-              `${gatesWord} — all must pass for APPROVED · point at one to see what it measures`
-            )}
-          </motion.p>
+      {printing ? (
+        <div className="gx-all">
+          {vitals.map((v) => (
+            <GateCard key={v.key} v={v} def={defs[v.key]} />
+          ))}
+        </div>
+      ) : (
+        <AnimatePresence initial={false} mode="wait">
+          {cur ? (
+            <motion.div
+              key={cur.key}
+              id="gx-panel"
+              initial={reduce ? false : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+            >
+              <GateCard v={cur} def={defs[cur.key]} target={GATE_HOME[cur.key]} onClose={close} />
+            </motion.div>
+          ) : (
+            <motion.div key="hint" className="vit-def" initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <p className="hint">{`${gatesWord} — all must pass for APPROVED · open one to see what it measures`}</p>
+            </motion.div>
+          )}
         </AnimatePresence>
+      )}
+    </div>
+  );
+}
+
+/** One gate, opened: the question it asks, this trial's value against the bar, what it measures, and a way to
+ *  the evidence. Printed for every gate when the dossier is saved as a PDF. */
+function GateCard({ v, def, target, onClose }: { v: Vital; def?: string; target?: string; onClose?: () => void }) {
+  const tone = v.pass === true ? "good" : v.pass === false ? "bad" : "dim";
+  const q = v.key === "rank" ? "Where did the strategy land among its own AI look-alikes?" : gateQuestion(v.key);
+  const scale = v.scale ?? 1;
+  const at = (x: number) => Math.max(0, Math.min(1, x / scale)) * 100;
+  const shown = v.display ?? (v.value === null ? "n/a" : fmtNum(v.value, v.digits));
+  const [hasTarget, setHasTarget] = useState(false);
+  useEffect(() => setHasTarget(!!target && !!document.getElementById(target)), [target]);
+  return (
+    <div className={`gx-card ${tone}`} role="region" aria-label={`${v.label}: what it measures`}>
+      <div className="gx-head">
+        <span className="gx-label">{v.label}</span>
+        <span className={`gx-chip ${tone}`}>{v.pass === true ? "passes" : v.pass === false ? "fails" : "descriptive"}</span>
+        {onClose && (
+          <Button size="sm" variant="ghost" className="gx-close" onClick={onClose} tip="Close (Esc)">
+            Close
+          </Button>
+        )}
       </div>
+      {q && <p className="gx-q">{q}</p>}
+      {v.rail && v.value !== null && !v.signed && (
+        <div className="gx-bar" aria-hidden="true">
+          <span className="gx-fill" style={{ width: `${at(v.value)}%` }} />
+          {v.threshold !== null && <span className="gx-th" style={{ left: `${at(v.threshold)}%` }} />}
+        </div>
+      )}
+      <p className="gx-nums mono">
+        this trial <b>{shown}</b>
+        {" · "}
+        {v.pass === null ? v.thresholdText : `needs ${v.thresholdText}`}
+      </p>
+      {def && <p className="gx-def">{def}</p>}
+      {target && hasTarget && onClose && (
+        <div className="gx-foot">
+          <Button size="sm" variant="secondary" iconRight={<IconChevronDown />} onClick={() => goToChapter(target)}>
+            See the evidence
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -224,7 +309,7 @@ function LegacyVitalStrip({ report }: { report: TrialReport }) {
     <div className="vitals-wrap" onMouseLeave={() => setActive(null)}>
       <section className="vitals" aria-label="Key statistics">
         {vitals.map((v, i) => (
-          <VitalCell key={v.key} v={v} index={i} active={active === v.key} onActivate={() => setActive(v.key)} />
+          <VitalCell key={v.key} v={v} index={i} open={active === v.key} onToggle={() => setActive((a) => (a === v.key ? null : v.key))} />
         ))}
       </section>
       <div className="vit-def" aria-live="polite">
@@ -242,7 +327,7 @@ function LegacyVitalStrip({ report }: { report: TrialReport }) {
                 <b>{cur.label}</b> {DEFS[cur.key]} <span className={`vit-def-verdict ${tone}`}>{verdictOn(cur)}</span>
               </>
             ) : (
-              "point at a number to see what it measures"
+              "click a number to see what it measures"
             )}
           </motion.p>
         </AnimatePresence>
@@ -254,15 +339,17 @@ function LegacyVitalStrip({ report }: { report: TrialReport }) {
 function VitalCell({
   v,
   index,
-  active,
+  open,
   settled = false,
-  onActivate,
+  onToggle,
+  ref,
 }: {
   v: Vital;
   index: number;
-  active: boolean;
+  open: boolean;
   settled?: boolean;
-  onActivate: () => void;
+  onToggle: () => void;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const reduce = useReducedMotion();
   const tone = v.pass === true ? "good" : v.pass === false ? "bad" : "dim";
@@ -270,11 +357,13 @@ function VitalCell({
   const clamped = v.value === null ? 0 : Math.max(0, Math.min(1, v.value / scale));
   const signedW = v.value === null ? 0 : Math.min(Math.abs(v.value) / 2, 1) * 70;
   return (
-    <div
-      className={`vit ${tone} ${active ? "active" : ""}`}
-      tabIndex={0}
-      onMouseEnter={onActivate}
-      onFocus={onActivate}
+    <button
+      ref={ref}
+      type="button"
+      className={`vit ${tone} ${open ? "active" : ""}`}
+      aria-expanded={open}
+      aria-controls={open ? "gx-panel" : undefined}
+      onClick={onToggle}
     >
       <span className="micro vit-label">{v.label}</span>
       <span className="vit-val">
@@ -324,6 +413,6 @@ function VitalCell({
         {v.thresholdText}
         {v.pass !== null && <i className={`vit-dot ${tone}`} />}
       </span>
-    </div>
+    </button>
   );
 }

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { copyText, fmtInt, fmtNum, fmtPct, fmtSignedPct, signTone } from "../format";
-import { toast } from "../hooks";
+import { toast, usePrinting } from "../hooks";
 import { EASE_OUT } from "../motion";
 import type { BlindCurve, Finding, TrialReport } from "../types";
 import { Button } from "../ui/Button";
+import { IconChevronDown } from "../ui/icons";
 
 export const RX_LABEL: Record<string, string> = {
   REDUCE_TURNOVER: "trade less often",
@@ -23,6 +24,90 @@ const SEV_LABEL: Record<string, string> = {
 };
 
 // ----------------------------------------------------------------------------- findings
+/** A finding's measured numbers (its `evidence`), as label/value pairs for "The numbers". */
+function evidenceRows(ev?: Record<string, unknown>): [string, string][] {
+  if (!ev) return [];
+  const out: [string, string][] = [];
+  for (const [k, v] of Object.entries(ev)) {
+    let text: string | null = null;
+    if (typeof v === "number" && Number.isFinite(v)) text = Number.isInteger(v) ? fmtInt(v) : fmtNum(v, Math.abs(v) < 10 ? 3 : 1);
+    else if (typeof v === "boolean") text = v ? "yes" : "no";
+    else if (typeof v === "string" && v.length <= 60) text = v;
+    else if (Array.isArray(v) && v.length && v.length <= 6 && v.every((x) => typeof x === "number" || typeof x === "string"))
+      text = v.map((x) => (typeof x === "number" ? fmtNum(x, 2) : x)).join(", ");
+    if (text !== null) out.push([k.replace(/_/g, " "), text]);
+  }
+  return out.slice(0, 10);
+}
+
+/** One finding as a card: its severity on the edge, the claim, and on demand the numbers it rests on. A
+ *  prescription is a button that opens the Strategy Doctor, which tests it with the report's other ones. */
+function FindingCard({ f, i, onTreat }: { f: Finding; i: number; onTreat?: () => void }) {
+  const reduce = useReducedMotion();
+  const printing = usePrinting();
+  const [open, setOpen] = useState(false);
+  const rows = evidenceRows(f.evidence);
+  const rx = f.severity !== "positive" ? (f.rx ?? []) : [];
+  return (
+    <motion.article
+      className={`fx ${f.severity}`}
+      initial={reduce ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: EASE_OUT, delay: reduce ? 0 : Math.min(i, 8) * 0.04 }}
+    >
+      <div className="fx-top">
+        <span className={`fx-sev ${f.severity}`}>{SEV_LABEL[f.severity] ?? f.severity}</span>
+        <h3 className="fx-title">{f.title}</h3>
+      </div>
+      <p className="fx-detail">{f.detail}</p>
+      {(open || printing) && rows.length > 0 && (
+        <dl className="fx-ev">
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd className="mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {(rows.length > 0 || rx.length > 0) && (
+        <div className="fx-actions">
+          {rows.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={open}
+              className="fx-more"
+              iconRight={<IconChevronDown style={open ? { transform: "rotate(180deg)" } : undefined} />}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? "Hide the numbers" : "The numbers"}
+            </Button>
+          )}
+          {rx.map((r) =>
+            onTreat ? (
+              <Button
+                key={r}
+                size="sm"
+                variant="secondary"
+                cost="model"
+                tip={`Prescription: ${RX_LABEL[r] ?? r}. Opens the Strategy Doctor, which tests it with this report's other prescriptions`}
+                onClick={onTreat}
+              >
+                Rx · {RX_LABEL[r] ?? r}
+              </Button>
+            ) : (
+              <span key={r} className="fx-rx">
+                rx · {RX_LABEL[r] ?? r}
+              </span>
+            ),
+          )}
+        </div>
+      )}
+    </motion.article>
+  );
+}
+
 export function FindingsPanel({
   findings,
   onTreat,
@@ -33,7 +118,6 @@ export function FindingsPanel({
   /** every finding of the report, when only some are shown here: the treatments cover all of them */
   rxFrom?: Finding[];
 }) {
-  const reduce = useReducedMotion();
   const rx = useMemo(() => {
     const out: string[] = [];
     for (const f of rxFrom ?? findings) {
@@ -44,33 +128,12 @@ export function FindingsPanel({
   }, [findings, rxFrom]);
   if (!findings.length) return null;
   return (
-    <div className="fd-list">
+    <div className="fx-list">
       {findings.map((f, i) => (
-        <motion.div
-          key={f.id + i}
-          className={`fd ${f.severity}`}
-          initial={reduce ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: EASE_OUT, delay: reduce ? 0 : Math.min(i, 8) * 0.04 }}
-        >
-          <span className={`fd-sev ${f.severity}`}>{SEV_LABEL[f.severity] ?? f.severity}</span>
-          <div className="fd-body">
-            <h3>{f.title}</h3>
-            <p>{f.detail}</p>
-            {f.rx?.length > 0 && f.severity !== "positive" && (
-              <div className="fd-rx">
-                {f.rx.map((r) => (
-                  <span key={r} className="fd-rx-chip">
-                    rx · {RX_LABEL[r] ?? r}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </motion.div>
+        <FindingCard key={f.id + i} f={f} i={i} onTreat={onTreat} />
       ))}
       {onTreat && rx.length > 0 && (
-        <button type="button" className="fd-treat" onClick={onTreat}>
+        <button type="button" className="fd-treat" data-cost="model" onClick={onTreat}>
           Treat these with the Strategy Doctor <span aria-hidden="true">→</span>
           <em>{rx.map((r) => RX_LABEL[r] ?? r).join(" · ")}</em>
         </button>
