@@ -11,6 +11,7 @@ import "./dossier.css";
 import "./speed.css";
 import "./ui.css";
 import "./instrument.css";
+import "./living.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

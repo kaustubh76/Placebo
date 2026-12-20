@@ -768,7 +768,7 @@
   width: 100%;
 }
 .hh-console {
-  background: linear-gradient(180deg, rgba(30, 28, 25, 0.75), rgba(20, 19, 17, 0.82));
+  background: linear-gradient(180deg, rgba(26, 23, 42, 0.75), rgba(17, 15, 28, 0.82));
   box-shadow:
     0 30px 80px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(242, 237, 228, 0.05);
@@ -1219,7 +1219,7 @@
   --text: #f2ede4;
   --text-2: #cdc6b9;
   --muted: #9d9588;
-  --ink: #0d0c0b;
+  --ink: #0a0913;
 }
 .dock .btn-secondary {
   background: rgba(242, 237, 228, 0.06);

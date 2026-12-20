@@ -196,3 +196,37 @@ export const IconDot = (p: P) => (
     <circle cx="8" cy="8" r="3" fill="currentColor" stroke="none" />
   </Svg>
 );
+
+/** three sliders: build a rule by tuning it */
+export function IconSliders(p: P) {
+  return (
+    <Svg {...p}>
+      <path d="M3 4h4M10 4h3M3 8h1M7 8h6M3 12h6M12 12h1" />
+      <circle cx="8.5" cy="4" r="1.5" />
+      <circle cx="5.5" cy="8" r="1.5" />
+      <circle cx="10.5" cy="12" r="1.5" />
+    </Svg>
+  );
+}
+
+/** stacked bars: show as a histogram */
+export function IconBars(p: P) {
+  return (
+    <Svg {...p}>
+      <path d="M2.5 13.5h11M4 13V9.5M6.5 13V5M9 13V3M11.5 13V7.5" />
+    </Svg>
+  );
+}
+
+/** drifting dots: let them drift */
+export function IconDrift(p: P) {
+  return (
+    <Svg {...p}>
+      <circle cx="4" cy="5" r="1" />
+      <circle cx="11" cy="4" r="1" />
+      <circle cx="7.5" cy="8.5" r="1" />
+      <circle cx="3.5" cy="11.5" r="1" />
+      <circle cx="12" cy="11" r="1" />
+    </Svg>
+  );
+}
