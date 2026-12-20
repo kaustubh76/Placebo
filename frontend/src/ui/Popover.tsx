@@ -33,6 +33,9 @@ export function Popover({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; side: "top" | "bottom" } | null>(null);
+  // callers pass onClose inline: keep it in a ref so placing never depends on a new function each render
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useOverlay(open, onClose, false);
 
   const place = useCallback(() => {
@@ -42,11 +45,12 @@ export function Popover({
     const r = a.getBoundingClientRect();
     // the anchor scrolled away: close rather than float over unrelated content
     if (r.bottom < 0 || r.top > window.innerHeight) {
-      onClose();
+      closeRef.current();
       return;
     }
-    setPos(placeLayer(r, { width: el.offsetWidth, height: el.offsetHeight }, { align }));
-  }, [anchor, align, onClose]);
+    const next = placeLayer(r, { width: el.offsetWidth, height: el.offsetHeight }, { align });
+    setPos((cur) => (cur && cur.left === next.left && cur.top === next.top && cur.side === next.side ? cur : next));
+  }, [anchor, align]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -70,7 +74,7 @@ export function Popover({
     const outside = (e: PointerEvent) => {
       const t = e.target as Node;
       if (ref.current?.contains(t) || anchor.current?.contains(t)) return;
-      onClose();
+      closeRef.current();
     };
     const reflow = () => window.requestAnimationFrame(place);
     window.addEventListener("pointerdown", outside, true);
@@ -85,7 +89,7 @@ export function Popover({
         prev.focus({ preventScroll: true });
       }
     };
-  }, [open, anchor, onClose, place, focusOnOpen]);
+  }, [open, anchor, place, focusOnOpen]);
 
   if (!open) return null;
   return createPortal(
