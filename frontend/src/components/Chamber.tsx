@@ -14,6 +14,10 @@ import { claimLine } from "./ClaimPanels";
 import type { ClaimSpec } from "../types";
 import { ResultView } from "./ResultView";
 import { CAPTIONS, SessionStage } from "./SessionStage";
+import { Button } from "../ui/Button";
+import { IconPause, IconPlay, IconSkip } from "../ui/icons";
+import { isTyping, modalOpen } from "../ui/overlay";
+import { Segmented } from "../ui/Segmented";
 
 export type ChamberMode = "idle" | "session" | "result";
 
@@ -62,26 +66,72 @@ function ModeLine({
   mode: ChamberMode;
   onExit?: () => void;
 }) {
-  const { run, skip } = runner;
+  const { run, skip, transport, pause, resume, setSpeed } = runner;
+  const playing = run.mode === "replay" && mode === "session";
+  // replay keys: space pauses or plays, 1/2/4 set the speed, s skips to the verdict
+  useEffect(() => {
+    if (!playing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || modalOpen()) return;
+      const onControl = (e.target as Element | null)?.closest?.("button, a, [role=radio], [role=tab]");
+      if (e.key === " " && !onControl && transport) {
+        e.preventDefault();
+        if (transport.paused) resume();
+        else pause();
+      } else if ((e.key === "1" || e.key === "2" || e.key === "4") && transport) {
+        e.preventDefault();
+        setSpeed(Number(e.key));
+      } else if (e.key === "s") {
+        e.preventDefault();
+        skip();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [playing, transport, pause, resume, setSpeed, skip]);
   if (run.mode !== "replay" || mode === "result") return null;
   // which real run this is, and when it ran: a replay never stands in for a run that did not happen
   const recordedAt = run.preview?.created_at ? fmtDay(run.preview.created_at) : null;
   return (
-    <div className="demo-line replay">
+    <div className="demo-line replay transport">
       <span className="demo-pill">replay</span>
-      <span className="micro">
-        {`recorded events of trial ${run.trialId ?? "—"}${recordedAt ? ` · ${recordedAt}` : ""} · long waits shortened`}
+      <span className="micro tr-desc">
+        {`trial ${run.trialId ?? "—"}${recordedAt ? ` · ${recordedAt}` : ""} · recorded events, long waits shortened`}
       </span>
       <span className="demo-line-actions">
+        {mode === "session" && transport && (
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={transport.paused ? <IconPlay /> : <IconPause />}
+              kbd="space"
+              onClick={() => (transport.paused ? resume() : pause())}
+            >
+              {transport.paused ? "Play" : "Pause"}
+            </Button>
+            <Segmented
+              size="sm"
+              label="Replay speed"
+              value={String(transport.speed)}
+              onChange={(v) => setSpeed(Number(v))}
+              options={[
+                { value: "1", label: "1×", tip: "Real pace (long waits shortened) · key 1" },
+                { value: "2", label: "2×", tip: "Twice as fast · key 2" },
+                { value: "4", label: "4×", tip: "Four times as fast · key 4" },
+              ]}
+            />
+          </>
+        )}
         {mode === "session" && (
-          <button type="button" className="text-btn" onClick={skip}>
-            skip to result ▸▸
-          </button>
+          <Button size="sm" variant="ghost" icon={<IconSkip />} kbd="s" onClick={skip}>
+            Skip to verdict
+          </Button>
         )}
         {onExit && (
-          <button type="button" className="text-btn" onClick={onExit}>
-            back
-          </button>
+          <Button size="sm" variant="ghost" onClick={onExit}>
+            Back
+          </Button>
         )}
       </span>
     </div>

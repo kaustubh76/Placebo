@@ -4,6 +4,7 @@ import { copyText, fmtInt, fmtNum, fmtPct, fmtSignedPct, signTone } from "../for
 import { toast } from "../hooks";
 import { EASE_OUT } from "../motion";
 import type { BlindCurve, Finding, TrialReport } from "../types";
+import { Button } from "../ui/Button";
 
 export const RX_LABEL: Record<string, string> = {
   REDUCE_TURNOVER: "trade less often",
@@ -82,46 +83,88 @@ export function FindingsPanel({
 export function EquityChart({ report, height = 220 }: { report: TrialReport; height?: number }) {
   const eq = report.curves?.equity;
   const [hover, setHover] = useState<number | null>(null);
+  const [showBH, setShowBH] = useState(true);
+  const [showHO, setShowHO] = useState(true);
+  const [zoom, setZoom] = useState(false);
   const model = useMemo(() => {
     if (!eq || eq.strategy.length < 2) return null;
-    const all = [...eq.strategy, ...eq.buy_hold].filter((v) => v > 0 && Number.isFinite(v));
+    const ho = eq.holdout_start ? eq.t.findIndex((t) => t >= eq.holdout_start!) : -1;
+    // zoomed: the unseen holdout only, rescaled
+    const from = zoom && ho > 0 ? ho : 0;
+    const to = eq.strategy.length - 1;
+    const strat = eq.strategy.slice(from, to + 1);
+    const bh = eq.buy_hold.slice(from, to + 1);
+    const all = [...strat, ...(showBH ? bh : [])].filter((v) => v > 0 && Number.isFinite(v));
     const lmin = Math.log(Math.min(...all));
     const lmax = Math.log(Math.max(...all));
     const span = Math.max(lmax - lmin, 0.05);
-    const n = eq.strategy.length;
-    const x = (i: number) => (i / (n - 1)) * 100;
+    const n = to - from + 1;
+    const x = (i: number) => ((i - from) / Math.max(1, n - 1)) * 100;
     const y = (v: number) => 100 - ((Math.log(Math.max(v, 1e-9)) - lmin) / span) * 92 - 4;
-    const path = (vals: number[]) => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join(" ");
-    const ho = eq.holdout_start ? eq.t.findIndex((t) => t >= eq.holdout_start!) : -1;
-    return { n, x, y, s: path(eq.strategy), b: path(eq.buy_hold), ho, lmin, lmax };
-  }, [eq]);
+    const path = (vals: number[]) => vals.map((v, k) => `${k ? "L" : "M"}${x(from + k).toFixed(2)} ${y(v).toFixed(2)}`).join(" ");
+    return { n, from, to, x, y, s: path(strat), b: path(bh), ho, zoomed: from > 0 };
+  }, [eq, zoom, showBH]);
   if (!eq || !model) return null;
-  const hi = hover ?? model.n - 1;
+  const hi = hover !== null && hover >= model.from ? hover : model.to;
+  const base = model.zoomed ? eq.strategy[model.from] : 1;
+  const baseB = model.zoomed ? eq.buy_hold[model.from] : 1;
+  const step = (d: number) => setHover((h) => Math.max(model.from, Math.min(model.to, (h ?? model.to) + d)));
   return (
     <div className="eqc">
+      <div className="eqc-ctl" role="toolbar" aria-label="Equity chart">
+        <Button size="sm" variant="secondary" pressed={showBH} onClick={() => setShowBH((v) => !v)}>
+          Buy &amp; hold
+        </Button>
+        {model.ho > 0 && (
+          <>
+            <Button size="sm" variant="secondary" pressed={showHO} onClick={() => setShowHO((v) => !v)}>
+              Holdout shade
+            </Button>
+            <Button size="sm" variant="secondary" pressed={zoom} onClick={() => setZoom((v) => !v)} tip="Rescale to the unseen holdout only">
+              {zoom ? "Whole history" : "Zoom to holdout"}
+            </Button>
+          </>
+        )}
+      </div>
       <div className="eqc-read micro">
         <span>{eq.t[hi]}</span>
-        <span className="eqc-s">strategy {fmtSignedPct(eq.strategy[hi] - 1, 0)}</span>
-        <span className="eqc-b">buy &amp; hold {fmtSignedPct(eq.buy_hold[hi] - 1, 0)}</span>
-        <span className="eqc-note">log scale · net of fees and slippage</span>
+        <span className="eqc-s">strategy {fmtSignedPct(eq.strategy[hi] / base - 1, 0)}</span>
+        {showBH && <span className="eqc-b">buy &amp; hold {fmtSignedPct(eq.buy_hold[hi] / baseB - 1, 0)}</span>}
+        <span className="eqc-note">{model.zoomed ? "from the holdout's start · " : ""}log scale · net of fees and slippage</span>
       </div>
       <div
         className="eqc-plot"
         style={{ height }}
+        tabIndex={0}
+        role="slider"
+        aria-label="Read the equity curve: ← → move through time"
+        aria-valuemin={model.from}
+        aria-valuemax={model.to}
+        aria-valuenow={hi}
+        aria-valuetext={`${eq.t[hi]}: strategy ${fmtSignedPct(eq.strategy[hi] / base - 1, 0)}`}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            step((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 20 : Math.max(1, Math.round(model.n / 100))));
+          } else if (e.key === "Home" || e.key === "End") {
+            e.preventDefault();
+            setHover(e.key === "Home" ? model.from : model.to);
+          } else if (e.key === "Escape") setHover(null);
+        }}
         onMouseMove={(e) => {
           const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
           const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-          setHover(Math.round(f * (model.n - 1)));
+          setHover(model.from + Math.round(f * (model.n - 1)));
         }}
         onMouseLeave={() => setHover(null)}
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Equity curve vs buy and hold">
-          {model.ho > 0 && <rect className="eqc-ho" x={model.x(model.ho)} y="0" width={100 - model.x(model.ho)} height="100" />}
-          <path className="eqc-line b" d={model.b} vectorEffect="non-scaling-stroke" />
+          {showHO && model.ho > 0 && !model.zoomed && <rect className="eqc-ho" x={model.x(model.ho)} y="0" width={100 - model.x(model.ho)} height="100" />}
+          {showBH && <path className="eqc-line b" d={model.b} vectorEffect="non-scaling-stroke" />}
           <path className="eqc-line s" d={model.s} vectorEffect="non-scaling-stroke" />
           {hover !== null && <line className="eqc-cursor" x1={model.x(hi)} x2={model.x(hi)} y1="0" y2="100" vectorEffect="non-scaling-stroke" />}
         </svg>
-        {model.ho > 0 && (
+        {showHO && model.ho > 0 && !model.zoomed && (
           // near the right edge the label anchors to the plot's end instead of running off the page
           <span
             className="eqc-ho-label micro"
@@ -132,8 +175,8 @@ export function EquityChart({ report, height = 220 }: { report: TrialReport; hei
         )}
       </div>
       <div className="eqc-axis micro">
-        <span>{eq.t[0]}</span>
-        <span>{eq.t[eq.t.length - 1]}</span>
+        <span>{eq.t[model.from]}</span>
+        <span>{eq.t[model.to]}</span>
       </div>
     </div>
   );
