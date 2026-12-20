@@ -459,7 +459,7 @@ pre {
 }
 
 /* ---- popovers and menus */
-.pop {
+.uipop {
   position: fixed;
   z-index: 900;
   min-width: 200px;
@@ -476,15 +476,15 @@ pre {
     opacity var(--t-fast),
     transform var(--t-fast) var(--ease-out);
 }
-.pop.top {
+.uipop.top {
   transform: translateY(4px) scale(0.99);
   transform-origin: bottom left;
 }
-.pop.on {
+.uipop.on {
   opacity: 1;
   transform: none;
 }
-.pop:focus {
+.uipop:focus {
   outline: none;
 }
 .pop-info {
@@ -1158,7 +1158,7 @@ html.motion-reduce *::after {
   .pal-root,
   .drawer-root,
   .tip,
-  .pop {
+  .uipop {
     display: none !important;
   }
 }
