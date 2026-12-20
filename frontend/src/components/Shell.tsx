@@ -4,13 +4,14 @@ import { getHealth } from "../api";
 import { Link, useRoute } from "../router";
 import type { HealthData } from "../types";
 
+/** The mark: a capsule seen end-on — half filled, half empty — with the red dot of the trial at its centre. */
 export function LogoMark({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="12.5" fill="none" stroke="var(--blue)" strokeWidth="2.2" />
-      <path d="M16 3.5a12.5 12.5 0 0 0 0 25z" fill="var(--blue)" />
-      <circle cx="16" cy="16" r="3.2" fill="var(--ink)" />
-      <circle cx="16" cy="16" r="1.4" fill="var(--red)" />
+      <circle cx="16" cy="16" r="12.5" fill="none" stroke="var(--text)" strokeWidth="1.6" />
+      <path d="M16 3.5a12.5 12.5 0 0 0 0 25z" fill="var(--text)" />
+      <circle cx="16" cy="16" r="3.4" fill="var(--ink)" />
+      <circle cx="16" cy="16" r="1.5" fill="#d9453c" />
     </svg>
   );
 }
