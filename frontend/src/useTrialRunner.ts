@@ -306,10 +306,8 @@ export function useTrialRunner(): TrialRunner {
           }
           return next;
         });
-        if (s.next >= s.events.length) {
-          scriptRef.current = null;
-          setTransport(null);
-        }
+        // the last event keeps the script: the stage still plays its final scenes after it, and Pause and
+        // speed must keep working until the dossier opens (a reset, skip or new run clears it)
       }, delay);
       timersRef.current.push(t);
     }

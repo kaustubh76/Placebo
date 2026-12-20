@@ -41,6 +41,8 @@ interface Props {
   plotRef?: RefObject<HTMLElement | null>;
   /** the plot's inset inside that box: room for chips above and the axis below */
   plotInset?: Inset;
+  /** without a plotRef: the histogram's box as fractions of the canvas */
+  plotFrac?: { left: number; right: number; top: number; bottom: number };
   /** share of drifting dots that live inside the plot box; the rest roam the whole canvas */
   bandBias?: number;
   /** overall opacity, 0..1 */
@@ -137,7 +139,10 @@ export function ControlField(props: Props) {
             T: box.top - r.top + inset.top,
             B: box.bottom - r.top - inset.bottom,
           }
-        : { L: W * 0.06, R: W * 0.94, T: H * 0.38, B: H * 0.86 };
+        : (() => {
+            const f = live.current.plotFrac ?? { left: 0.06, right: 0.94, top: 0.38, bottom: 0.86 };
+            return { L: W * f.left, R: W * f.right, T: H * f.top, B: H * f.bottom };
+          })();
       if (plot.R - plot.L < 560) plot.B -= 14;
       if (plot.R - plot.L < 40) plot.R = plot.L + 40;
       if (plot.B - plot.T < 30) plot.T = plot.B - 30;

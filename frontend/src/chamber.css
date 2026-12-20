@@ -1,0 +1,120 @@
+/* ==========================================================================
+   PLACEBO — the live chamber: the control group behind the stage, a stage that uses the full width, a glass
+   control deck, and a rail whose progress glows. Loaded after lists.css.
+   ========================================================================== */
+
+/* ---- the field behind the chamber (components/ChamberField.tsx, portalled into .app behind .main) */
+.lf-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.lf-stage .lf {
+  width: 100%;
+  height: 100%;
+}
+/* on a phone the scene fills the screen and draws its own histogram: the field would only crowd it */
+@media (max-width: 760px) {
+  .lf-stage {
+    display: none;
+  }
+}
+
+/* ---- the stage: on wide screens the words take a column and the step's picture the rest */
+@media (min-width: 1100px) {
+  .scene {
+    display: grid;
+    grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(32px, 4vw, 64px);
+  }
+  .scene-head {
+    text-align: left;
+    align-items: flex-start;
+  }
+  .scene-title-slot,
+  .scene-caption-slot {
+    justify-content: flex-start;
+  }
+  .scene-title {
+    font-size: clamp(38px, 3.6vw, 56px);
+  }
+  .scene-caption {
+    max-width: 32ch;
+    font-size: 15px;
+  }
+  .scene-graphic {
+    max-width: none;
+  }
+}
+
+/* ---- the control deck: one glass bar, lined up with the rail above it */
+.demo-line.transport {
+  align-items: center;
+  max-width: 1040px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 10px 12px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(214, 206, 255, 0.14);
+  background: linear-gradient(180deg, rgba(40, 34, 70, 0.6), rgba(18, 16, 33, 0.7));
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 22px 50px -30px rgba(0, 0, 0, 0.9);
+}
+.demo-line.transport .demo-line-actions {
+  margin-left: auto;
+  gap: 8px;
+}
+.demo-line.transport .demo-line-actions > .btn {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.demo-line.replay .demo-pill {
+  border-color: rgba(178, 160, 255, 0.55);
+  background: rgba(139, 108, 255, 0.18);
+  color: #e3dcff;
+}
+
+/* ---- the rail: the progress line carries the accent and glows; the gate on stage breathes */
+.rail-fill {
+  background: linear-gradient(90deg, #6d4aff, #4f8cff);
+  box-shadow: 0 0 12px rgba(124, 92, 255, 0.55);
+}
+.rail-node.running .rail-glyph,
+.rail-node.active .rail-glyph {
+  animation: rail-breathe 1.8s ease-in-out infinite;
+}
+@keyframes rail-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 4px rgba(124, 92, 255, 0.2),
+      0 0 14px rgba(124, 92, 255, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 8px rgba(124, 92, 255, 0.06),
+      0 0 26px rgba(124, 92, 255, 0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-node.running .rail-glyph,
+  .rail-node.active .rail-glyph {
+    animation: none;
+  }
+}
+.motion-reduce .rail-node.running .rail-glyph,
+.motion-reduce .rail-node.active .rail-glyph {
+  animation: none;
+}
+@media print {
+  .lf-stage,
+  .demo-line.transport {
+    display: none !important;
+  }
+}

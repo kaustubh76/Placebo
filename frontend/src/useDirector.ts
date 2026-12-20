@@ -58,23 +58,39 @@ export interface Director {
   behind: number;
 }
 
-export function useDirector(run: TrialRun): Director {
+export function useDirector(run: TrialRun, transport?: { paused: boolean; speed: number } | null): Director {
   const reduce = useReducedMotion();
   const queue = useMemo(() => playOrder(run), [run]);
   const outcomes = useMemo(() => outcomesFor(run), [run]);
   const identity = `${run.mode}:${run.trialId ?? ""}:${run.startedAt ?? ""}`;
 
+  // The stage keeps time on a clock the replay's transport drives: it stops while paused and runs at the
+  // replay's speed, so Pause freezes the scenes (and the hand-off to the dossier) and 2x/4x speed them up with
+  // the recording. A live run has no transport and keeps real time.
+  const paused = !!transport?.paused;
+  const speed = transport && transport.speed > 0 ? transport.speed : 1;
+  const clock = useRef({ base: performance.now(), at: performance.now(), speed: 1, paused: false });
+  const vnow = () => {
+    const c = clock.current;
+    return c.paused ? c.base : c.base + (performance.now() - c.at) * c.speed;
+  };
+  if (clock.current.paused !== paused || clock.current.speed !== speed) {
+    clock.current = { base: vnow(), at: performance.now(), speed, paused };
+  }
+
   const [k, setK] = useState(0);
   const [ready, setReady] = useState(false);
-  const enteredAt = useRef(performance.now());
+  const enteredAt = useRef(vnow());
   const doneSeenAt = useRef<number | null>(null);
+  const verdictAt = useRef<number | null>(null);
   const lastIdentity = useRef(identity);
 
   // New run → rewind.
   if (lastIdentity.current !== identity) {
     lastIdentity.current = identity;
-    enteredAt.current = performance.now();
+    enteredAt.current = vnow();
     doneSeenAt.current = null;
+    verdictAt.current = null;
     if (k !== 0) setK(0);
     if (ready) setReady(false);
   }
@@ -90,13 +106,13 @@ export function useDirector(run: TrialRun): Director {
   // Note when the gate on stage reached its conclusion.
   useEffect(() => {
     if (passive) return;
-    if (curFinished && doneSeenAt.current === null) doneSeenAt.current = performance.now();
+    if (curFinished && doneSeenAt.current === null) doneSeenAt.current = vnow();
   }, [passive, curFinished, idx]);
 
   // Advance through the queue.
   useEffect(() => {
-    if (passive || !cur || !hasNext) return;
-    const now = performance.now();
+    if (passive || !cur || !hasNext || paused) return;
+    const now = vnow();
     const behind = queue.length - 1 - idx;
     const failing = curOutcome === "failed" || curOutcome === "stopped";
     // Re-attaching mid-run replays history in one burst: rewind quickly to "now". A normal run
@@ -109,21 +125,26 @@ export function useDirector(run: TrialRun): Director {
     const sinceDone = now - (doneSeenAt.current ?? now);
     const wait = Math.max(0, dwell - sinceEnter, hold - sinceDone);
     const t = window.setTimeout(() => {
-      enteredAt.current = performance.now();
+      enteredAt.current = vnow();
       doneSeenAt.current = null;
       setK(idx + 1);
-    }, wait);
+    }, wait / speed);
     return () => window.clearTimeout(t);
-  }, [passive, cur, hasNext, idx, queue.length, curOutcome, run.mode, run.preview, reduce]);
+    // vnow reads the clock ref; paused and speed re-run this when the transport changes
+  }, [passive, cur, hasNext, idx, queue.length, curOutcome, run.mode, run.preview, reduce, paused, speed]);
 
   // Hand off to the dossier once the stamp has had its moment.
   useEffect(() => {
+    if (!verdictOnStage) verdictAt.current = null;
     if (passive || !verdictOnStage || ready) return;
+    if (verdictAt.current === null) verdictAt.current = vnow();
+    if (paused) return;
     const early = run.phases.stats.startSeq === undefined;
     const hold = (early ? VERDICT_HOLD_EARLY : VERDICT_HOLD_FULL) * (reduce ? 0.5 : 1);
-    const t = window.setTimeout(() => setReady(true), hold);
+    const left = Math.max(0, hold - (vnow() - verdictAt.current));
+    const t = window.setTimeout(() => setReady(true), left / speed);
     return () => window.clearTimeout(t);
-  }, [passive, verdictOnStage, ready, run.phases.stats, reduce]);
+  }, [passive, verdictOnStage, ready, run.phases.stats, reduce, paused, speed]);
 
   if (passive) return { shown: null, ready: run.restored, behind: 0 };
   return { shown: cur, ready, behind: Math.max(0, queue.length - 1 - idx) };
