@@ -147,7 +147,7 @@ export function ForwardPage() {
                         <span className="fwp-v" style={{ color: verdictColor(verdict) }}>
                           {verdictShort(verdict)}
                         </span>
-                        {title ? <span className="micro"> · {title}</span> : null}
+                        {title ? <span className="fwp-diag">{title}</span> : null}
                       </>
                     )}
                     {!pending && rejudged && (
@@ -169,12 +169,19 @@ export function ForwardPage() {
                   <td className="num" data-label="buy & hold">
                     {fmtSignedPct(r.bh_return, 1)}
                   </td>
-                  <td data-label="position">
-                    {r.position ?? "—"}
-                    {r.since ? <span className="micro"> since {fmtDate(r.since)}</span> : null}
+                  <td data-label="position" title={r.since ? `${r.position ?? ""} since ${fmtDate(r.since)}`.trim() : undefined}>
+                    {r.position ? r.position.toLowerCase() : "—"}
+                    {r.since ? <span className="micro"> · since {String(fmtDate(r.since)).split(",")[0]}</span> : null}
                   </td>
                   <td className={TONE[r.status ?? ""] ?? ""} data-label="vs its backtest">
-                    {r.status ?? "—"}
+                    {r.status ? (
+                      <span className="fwp-status">
+                        <i aria-hidden="true" />
+                        {r.status.toLowerCase()}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className="micro nowrap">{r.last_update ? timeAgo(r.last_update) : "—"}</td>
                 </tr>

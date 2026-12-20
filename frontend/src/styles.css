@@ -7429,12 +7429,7 @@ p.micro,
 
 /* ================================================================ chamber v16: clinical journal */
 
-/* ---- type: an editorial serif for headlines and their italic accents; Geist for text and figures.
-   Figures are tabular everywhere so columns of numbers never jitter. */
-body {
-  font-variant-numeric: tabular-nums;
-}
-
+/* ---- type: an editorial serif for headlines and their italic accents; Geist for text and figures */
 .idle-title {
   font-family: var(--serif);
   font-weight: 400;
@@ -7907,4 +7902,94 @@ body {
   .lib-detail-foot {
     padding-right: 0;
   }
+}
+
+/* ================================================================ chamber v17: one figure system */
+
+/* figures that are set once (or count up once on arrival) take the serif's lining figures, so the big
+   numbers belong to the same face as the headlines; their colours are unchanged */
+.lt-val,
+.inst-big,
+.vit-val,
+.hero-rank-big,
+.race-x {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
+}
+.hero-rank-big i,
+.inst-big i {
+  font-family: var(--sans);
+  font-weight: 500;
+}
+.race-x {
+  letter-spacing: -0.015em;
+}
+
+/* figures that stream while a run plays stay in Geist, tabular, so they never jitter */
+.sc-readout-big,
+.hx-rank-big,
+.sc-stat-val,
+.sc-fid-result b {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.pnl-meter-val {
+  font-weight: 600;
+}
+
+/* emphasis in prose is semibold: Geist's 700 is a poster weight, too heavy inside a sentence */
+b,
+strong {
+  font-weight: 600;
+}
+
+/* tabular figures only where numbers line up: tables, columns and counters (prose keeps Geist's
+   proportional figures, so dates and numbers inside sentences read naturally) */
+.tbl td,
+.fwp-tbl td,
+.lrow,
+.num,
+.lib-tally {
+  font-variant-numeric: tabular-nums;
+}
+
+/* forward table: the verdict is a small mono label with the diagnosis as a sentence under it; the
+   status is words with a dot; the position says flat or long with a short date (full date in title) */
+.fwp-diag {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.fwp-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.fwp-status i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.good .fwp-status i {
+  background: #4ad295;
+  box-shadow: 0 0 6px rgba(74, 210, 149, 0.5);
+}
+.bad .fwp-status i {
+  background: #ff8a8e;
+  box-shadow: 0 0 6px rgba(255, 138, 142, 0.5);
+}
+
+/* the format badge's line box is fixed, so a specimen chip is the same height before and after the
+   mono font arrives */
+.specimen-fmt {
+  line-height: 12px;
 }

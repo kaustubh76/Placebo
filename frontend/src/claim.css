@@ -515,3 +515,11 @@
     gap: 6px;
   }
 }
+
+/* chamber v17: the claim strip's two figures join the serif figure system (claim.css loads after
+   styles.css, so the rule lives here) */
+.cs-cell b {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
