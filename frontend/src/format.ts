@@ -105,6 +105,12 @@ export function verdictShort(code?: string | null): string {
   return VERDICT_META[code as VerdictCode]?.short ?? code.replaceAll("_", " ");
 }
 
+/** "No better than placebo": the verdict as words in a sentence, not as a stamp. */
+export function verdictSentence(code?: string | null): string {
+  const s = verdictShort(code);
+  return s === "—" ? s : s.charAt(0) + s.slice(1).toLowerCase();
+}
+
 export function fmtNum(v: number | null | undefined, digits = 2): string {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
   return v.toLocaleString("en-US", {

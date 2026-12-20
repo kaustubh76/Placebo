@@ -91,7 +91,9 @@ def _figures(rep: dict, source: str) -> dict:
                    holdout_pct=_num(st.get("holdout_random_percentile"), 4),
                    is_sharpe=_num(st.get("candidate_is_sharpe")))
     gates = [{"id": g.get("id"), "name": g.get("name"), "value": _num(g.get("value"), 4),
-              "threshold": _num(g.get("threshold"), 4), "unit": g.get("unit"), "pass": bool(g.get("pass"))}
+              "threshold": _num(g.get("threshold"), 4), "unit": g.get("unit"), "pass": bool(g.get("pass")),
+              # E5 also passes on rank: without the second bar a pass below the first would read wrong
+              **({"alt_threshold": _num(g.get("alt_threshold"), 4)} if g.get("alt_threshold") is not None else {})}
              for g in verdict.get("gates") or [] if isinstance(g, dict)]
     if gates:
         out["gates"] = gates

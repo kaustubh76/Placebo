@@ -980,8 +980,9 @@ export interface ShowcaseGate {
   name: string;
   value: number | null;
   threshold: number | null;
-  unit?: string | null;
+  unit?: string;
   pass: boolean;
+  alt_threshold?: number | null;
 }
 
 /** Stored numbers a home-page exhibit prints, read from the run's report (backend/showcase.py). */

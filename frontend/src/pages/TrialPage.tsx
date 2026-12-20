@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { BOOT_TRANSLATION_OFF, getExamples, getHealth, getShowcase, knownExamples } from "../api";
 import { Chamber } from "../components/Chamber";
-import { claimedValue, exampleHook } from "../components/ClaimPanels";
-import { DocketTicker } from "../components/DocketTicker";
+import { exampleHook } from "../components/ClaimPanels";
+import { HomeHero } from "../components/home/HomeHero";
+import { ClaimsTable, LedgerSection, TrialSteps } from "../components/home/HomeSections";
 import { LaunchRail } from "../components/LaunchRail";
 import { Reveal } from "../components/motion/Motion";
-import { VERDICT_META } from "../format";
 import { Link, navigate, useRoute } from "../router";
-import type { ClaimSpec, ExampleStrategy, ShowcaseRun, VerdictCode } from "../types";
+import type { ClaimSpec, ExampleStrategy, HomeShowcase, VerdictCode } from "../types";
 import { ACTIVE_KEY, useTrialRunner } from "../useTrialRunner";
 
 // Old preview links (/?demo=<kind>) open the real stored run of that verdict instead.
@@ -18,20 +18,12 @@ const DEMO_LINKS: Record<string, VerdictCode> = {
   untrialable: "UNTRIALABLE",
 };
 
-const market = (asset: string, tf: string) => `${asset.replace(/USDT$/, "")} ${tf}`;
-
-/** "🟡 No better than placebo · 9/21 EMA crossover · BTC 1h · claimed +44.54%" — every part from the stored run. */
-function showcaseLabel(s: ShowcaseRun): string {
-  const meta = VERDICT_META[s.verdict];
-  const verdict = meta ? meta.short.charAt(0) + meta.short.slice(1).toLowerCase() : s.verdict;
-  const tail =
-    s.claim?.metric && s.claim.value != null ? `claimed ${claimedValue(s.claim.metric, s.claim.value)}` : s.diagnosis;
-  return [`${meta?.emoji ?? ""} ${verdict}`.trim(), s.name, market(s.asset, s.timeframe), tail].filter(Boolean).join(" · ");
+function prefersReducedMotion(): boolean {
+  return !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
 function scrollTop() {
-  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
 export function TrialPage() {
@@ -47,12 +39,14 @@ export function TrialPage() {
   const [claimSignal, setClaimSignal] = useState(() => (query.get("claim") === "1" ? 1 : 0));
   // known from the first paint when the backend wrote the boot flag into the page (hosted copies)
   const [translationOff, setTranslationOff] = useState(BOOT_TRANSLATION_OFF);
-  // real stored runs, one per verdict (null while loading)
-  const [showcase, setShowcase] = useState<ShowcaseRun[] | null>(null);
+  // the home page's real trials: a stored run per verdict, claims from posts, ledger totals (null while loading)
+  const [home, setHome] = useState<HomeShowcase | null>(null);
   const [demoLink] = useState<VerdictCode | null>(() => {
     const k = query.get("demo");
     return k && Object.prototype.hasOwnProperty.call(DEMO_LINKS, k) ? DEMO_LINKS[k] : null;
   });
+  // an old preview link waits on a quiet "opening" state, never on the idle page it would replace
+  const [demoSettled, setDemoSettled] = useState(() => !demoLink);
   const booted = useRef(false);
 
   useEffect(() => {
@@ -63,9 +57,11 @@ export function TrialPage() {
       .then((h) => setTranslationOff(h.translation === false))
       .catch(() => undefined);
     getShowcase()
-      .then((h) => setShowcase(h.runs))
-      .catch(() => setShowcase([]));
+      .then(setHome)
+      .catch(() => setHome({ runs: [], claims: [], totals: null }));
   }, []);
+
+  const runs = home?.runs ?? null;
 
   // A server that cannot translate offers strategy-language examples that run live, and opens the
   // recorded run of each Python / English example instead.
@@ -76,6 +72,11 @@ export function TrialPage() {
   const openRecorded = (id: string) => {
     scrollTop();
     void replay(id);
+  };
+  // "put a post's claim on trial": open the claim fields and bring the launcher into view
+  const askForClaim = () => {
+    setClaimSignal((n) => n + 1);
+    document.querySelector(".idle-launch")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
   };
 
   // /?example=<id> naming an example this server only has as a recorded run: open that run
@@ -94,12 +95,13 @@ export function TrialPage() {
   // arrives; with none on this server, stay on the home page
   const openedDemoLink = useRef(false);
   useEffect(() => {
-    if (!demoLink || openedDemoLink.current || showcase === null) return;
+    if (!demoLink || openedDemoLink.current || runs === null) return;
     openedDemoLink.current = true;
     navigate("/", { replace: true, keepScroll: true });
-    const hit = showcase.find((s) => s.verdict === demoLink);
+    const hit = runs.find((s) => s.verdict === demoLink);
     if (hit) openRecorded(hit.trial_id);
-  }, [demoLink, showcase]);
+    setDemoSettled(true);
+  }, [demoLink, runs]);
 
   useEffect(() => {
     if (booted.current || demoLink) return;
@@ -122,6 +124,27 @@ export function TrialPage() {
     scrollTop();
   };
 
+  if (!demoSettled) {
+    return (
+      <div className="chamber mode-opening">
+        <div className="opening" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <span className="micro">opening the recorded trial…</span>
+        </div>
+      </div>
+    );
+  }
+
+  const claimCta = !translationOff ? (
+    <button type="button" className="hm-btn" onClick={askForClaim}>
+      Paste a post's rules and its claim <span aria-hidden="true">→</span>
+    </button>
+  ) : recordedClaim?.recorded_trial_id ? (
+    <button type="button" className="hm-btn" onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}>
+      <span aria-hidden="true">▶</span> See a post's claim put on trial
+    </button>
+  ) : null;
+
   return (
     <Chamber
       runner={runner}
@@ -143,20 +166,7 @@ export function TrialPage() {
         </div>
       )}
       idle={{
-        above: (
-          <div className="idle-hero">
-            <Reveal>
-              <span className="micro">placebo · trial protocol</span>
-            </Reveal>
-            <Reveal delay={0.08}>
-              <h1 className="idle-title">
-                Paste a strategy.
-                <br />
-                <span>Watch it face a placebo group.</span>
-              </h1>
-            </Reveal>
-          </div>
-        ),
+        above: <HomeHero />,
         caption: <div className="rail-caption micro">eight gates · about a minute · one stamp</div>,
         below: (
           <>
@@ -181,23 +191,23 @@ export function TrialPage() {
               />
             </Reveal>
             {translationOff && (
-              <div className="hosted-note">
-                <p className="lib-cta micro">
-                  this hosted copy runs strategy-language trials · Python, Pine and English need Claude
-                  translation, which is off here (run PLACEBO locally for it)
+              <div className="hm-hosted">
+                <p>
+                  This hosted copy runs trials written in the strategy language. Python, Pine Script and plain English
+                  need Claude translation, which runs when you host PLACEBO yourself.
                 </p>
                 {recorded.length > 0 && (
-                  <div className="demo-row">
-                    <span className="micro">recorded runs</span>
+                  <div className="hm-recorded" role="group" aria-label="Recorded runs">
+                    <span className="hm-recorded-label">Recorded runs</span>
                     {recorded.map((ex) => (
                       <button
                         key={ex.id}
                         type="button"
-                        className="demo-link"
+                        className="hm-chip"
                         title={ex.description}
                         onClick={() => openRecorded(ex.recorded_trial_id as string)}
                       >
-                        {exampleHook(ex) ? `${exampleHook(ex)} · ` : ""}
+                        {exampleHook(ex) && <b>{exampleHook(ex)}</b>}
                         {ex.title}
                       </button>
                     ))}
@@ -205,51 +215,30 @@ export function TrialPage() {
                 )}
               </div>
             )}
-            {/* without translation a pasted reel (Pine / English) would be refused: offer a recorded one */}
-            {!translationOff ? (
-              <p className="lib-cta micro">
-                saw a backtest in a post?{" "}
-                <button type="button" className="text-btn" onClick={() => setClaimSignal((n) => n + 1)}>
-                  paste its rules and put the claim on trial →
+            <p className="hm-under">
+              {!translationOff ? (
+                <button type="button" className="hm-link" onClick={askForClaim}>
+                  Saw a backtest in a post? Put its claim on trial <span aria-hidden="true">→</span>
                 </button>
-              </p>
-            ) : (
-              recordedClaim?.recorded_trial_id && (
-                <p className="lib-cta micro">
-                  saw a backtest in a post?{" "}
-                  <button type="button" className="text-btn" onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}>
-                    see one put on trial →
+              ) : (
+                recordedClaim?.recorded_trial_id && (
+                  <button
+                    type="button"
+                    className="hm-link"
+                    onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}
+                  >
+                    Saw a backtest in a post? See one put on trial <span aria-hidden="true">→</span>
                   </button>
-                </p>
-              )
-            )}
-            <p className="lib-cta micro lib-cta-2">
-              no strategy at hand?{" "}
-              <Link to="/library" className="text-btn">
-                start from a pre-registered classic strategy →
+                )
+              )}
+              <Link to="/library" className="hm-link">
+                No strategy at hand? Start from a classic <span aria-hidden="true">→</span>
               </Link>
             </p>
-            <DocketTicker refreshKey={refreshKey} />
-            {/* real verdicts: stored runs replayed from their own events (nothing synthetic); a
-                verdict with no real run on this server is simply absent */}
-            {(showcase === null || showcase.length > 0) && (
-              <div className="demo-row showcase-row" role="group" aria-label="Real verdicts, recorded runs" aria-busy={showcase === null}>
-                <span className="micro">real verdicts · recorded runs, sped up</span>
-                {showcase === null
-                  ? [230, 270, 210].map((w, i) => <span key={i} className="specimen-skel" style={{ width: w }} aria-hidden="true" />)
-                  : showcase.map((s) => (
-                      <button
-                        key={s.trial_id}
-                        type="button"
-                        className="demo-link"
-                        title={`${s.headline ?? s.diagnosis ?? ""} · trial ${s.trial_id}`.replace(/^ · /, "")}
-                        onClick={() => openRecorded(s.trial_id)}
-                      >
-                        {showcaseLabel(s)}
-                      </button>
-                    ))}
-              </div>
-            )}
+            {/* every figure below is read from stored trials (GET /api/showcase); nothing is illustrative */}
+            <TrialSteps runs={runs} onReplay={openRecorded} />
+            <ClaimsTable claims={home ? home.claims : null} cta={claimCta} />
+            <LedgerSection totals={home?.totals ?? null} refreshKey={refreshKey} />
           </>
         ),
       }}
