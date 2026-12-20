@@ -615,7 +615,15 @@ pre {
   font-size: 12px;
 }
 .sel-v {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
+}
+@media (max-width: 420px) {
+  .sel-v {
+    max-width: 150px;
+  }
 }
 .sel-chev {
   color: var(--muted);
@@ -938,6 +946,17 @@ pre {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .mod-head {
+    flex-wrap: wrap;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .mod-head-r {
+    justify-content: flex-start;
+  }
 }
 .mod-k {
   color: var(--text-2);
@@ -1443,4 +1462,12 @@ html.motion-reduce *::after {
 .foot-actions {
   display: flex;
   gap: 4px;
+}
+/* the word mark stays on phones (the nav has its own row there) */
+@media (max-width: 860px) {
+  .strip .strip-name {
+    display: inline;
+    font-size: 13px;
+    letter-spacing: 0.18em;
+  }
 }

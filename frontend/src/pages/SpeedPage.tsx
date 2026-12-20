@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
-import { BenchExhibit } from "../components/speed/BenchExhibit";
+import {
+  BenchCalls,
+  BenchFigs,
+  BenchNote,
+  BenchRuns,
+  BenchTimeline,
+  METHOD_URL,
+  RAW_URL,
+  benchFacts,
+} from "../components/speed/BenchExhibit";
+import type { BenchView } from "../components/speed/BenchExhibit";
 import { RaceResult, RaceView } from "../components/speed/RaceView";
 import { timeAgo } from "../format";
 import { BASE_TITLE, useDocumentTitle } from "../hooks";
-import { Link } from "../router";
+import { Button, LinkButton } from "../ui/Button";
+import { IconArrowRight, IconArrowUpRight, IconBolt, IconLayers, IconPlay } from "../ui/icons";
+import { PageBar } from "../ui/PageBar";
+import { InfoButton, Select } from "../ui/Popover";
+import { Segmented, Tabs, tabPanelProps } from "../ui/Segmented";
 import type { RaceEvent, RaceRecord, RaceState, SpeedInfo } from "../speedApi";
 import {
   applyRaceEvent,
@@ -13,6 +27,7 @@ import {
   fmtTokS,
   fmtX,
   getRace,
+  getRaces,
   getSpeed,
   runRace,
   sameModelRows,
@@ -20,6 +35,13 @@ import {
 } from "../speedApi";
 
 type Mode = "idle" | "live" | "replay" | "shown";
+
+// the race's three library strategies, shown while /api/speed loads so the bar keeps its size
+const RACE_PLACEHOLDER = [
+  { id: "ema20_100", name: "EMA 20/100 crossover (4h)" },
+  { id: "tsmom28", name: "Time-series momentum (28 days)" },
+  { id: "boll20", name: "Bollinger breakout 20/2σ" },
+];
 
 /** A clock in ms that advances on animation frames while `active`. */
 function useClock(active: boolean, origin: number): number {
@@ -60,6 +82,26 @@ export function SpeedPage() {
   const [mode, setMode] = useState<Mode>("idle");
   const [record, setRecord] = useState<RaceRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [history, setHistory] = useState<RaceRecord[]>([]);
+  const [benchTab, setBenchTab] = useState<BenchView>("calls");
+  const [byFinish, setByFinish] = useState(false);
+  const refreshHistory = useCallback(() => {
+    getRaces(20)
+      .then(setHistory)
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => refreshHistory(), [refreshHistory]);
+  const pickRace = (id: string) => {
+    if (mode === "live") return;
+    getRace(id)
+      .then((rec) => {
+        setRecord(rec);
+        setRace(finalState(rec));
+        setNotice(null);
+        setMode("shown");
+      })
+      .catch(() => setNotice("That race could not be loaded."));
+  };
   const [origin, setOrigin] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const clock = useClock(mode === "live" || mode === "replay", origin);
@@ -136,6 +178,7 @@ export function SpeedPage() {
         ac.signal,
       );
       setMode("shown");
+      refreshHistory();
       const d = await load(true);
       const last = d?.races.last;
       if (last) getRace(last.id).then(setRecord).catch(() => {});
@@ -159,7 +202,7 @@ export function SpeedPage() {
       setMode("idle");
       if (e instanceof ApiError && e.status === 0) setLoadErr(e.message);
     }
-  }, [info, mode, strategy, load]);
+  }, [info, mode, strategy, load, refreshHistory]);
 
   const replay = useCallback(() => {
     if (!record) return;
@@ -169,8 +212,7 @@ export function SpeedPage() {
   }, [record]);
 
   const b = info?.benchmark ?? null;
-  const bu = b?.lanes.ultra;
-  const bs = b?.lanes.standard;
+  const bf = b ? benchFacts(b) : null;
   const prod = info ? sameModelRows(info.production) : [];
   const pu = prod.find((r) => r.ultra);
   const ps = prod.find((r) => !r.ultra);
@@ -179,138 +221,151 @@ export function SpeedPage() {
   const live = mode === "live";
   const showing = mode === "shown" && record && !live;
   const now = live || mode === "replay" ? clock : race.t;
-  const stratName = (id: string | null) => info?.race.strategies.find((s) => s.id === id)?.name ?? id ?? "";
+  const stratName = (id: string | null) => info?.race.strategies.find((x) => x.id === id)?.name ?? id ?? "";
   const ledger = info?.races;
+  const canRace = !!info && !live && (budget?.left ?? 1) > 0;
+  const prodX = pu && ps && pu.decode_median_tok_s && ps.decode_median_tok_s ? pu.decode_median_tok_s / ps.decode_median_tok_s : null;
+  const raceNow = () => {
+    document.getElementById("race")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    void start();
+  };
 
   return (
-    <div className="sp">
-      <header className="sp-hero">
-        <span className="hm-eyebrow">Fireworks Ultra-fast · the same model on two servings</span>
-        <h1 className="sp-title">
-          Same model. Same prompt.
-          <em>Only the serving differs.</em>
-        </h1>
-        <p className="sp-lede">
-          Every trial needs up to 128 look-alike strategies before PLACEBO can judge anything, and an AI writes them:{" "}
-          {info?.model ?? "DeepSeek V4.1 Flash"} on Fireworks Ultra-fast. Here it is against the same model on Fireworks
-          standard serving: measured, then raced live.
+    <div className="sp page">
+      <PageBar
+        kicker="Fireworks Ultra-fast · one model, two servings"
+        title="Speed"
+        stats={[
+          {
+            key: "dec",
+            value: fmtX(b?.headline?.decode_x),
+            label: "faster writing · benchmark",
+            tone: "var(--signal)",
+            tip: bf?.u && bf?.s ? `${fmtTokS(bf.u.decode_median_tok_s)} vs ${fmtTokS(bf.s.decode_median_tok_s)} tok/s per request` : undefined,
+          },
+          {
+            key: "prod",
+            value: fmtX(prodX),
+            label: "in real trials",
+            tone: "var(--signal)",
+            tip: pu && ps ? `${fmtTokS(pu.decode_median_tok_s)} vs ${fmtTokS(ps.decode_median_tok_s)} tok/s over ${(pu.calls + ps.calls).toLocaleString("en-US")} calls` : undefined,
+          },
+          {
+            key: "wall",
+            value: bf?.u?.timeline.complete ? `${fmtSec(bf.u.timeline.wall_ms, 1)} s` : "—",
+            label: "128 look-alikes on Ultra-fast",
+            tip: "first request to last answer, one complete benchmark run",
+          },
+        ]}
+        actions={
+          <>
+            <LinkButton to={METHOD_URL} external variant="ghost" icon={<IconArrowUpRight />}>
+              Method
+            </LinkButton>
+            <Button variant="primary" cost="model" icon={<IconBolt />} onClick={raceNow} disabled={!canRace}>
+              Race now
+            </Button>
+          </>
+        }
+        info={{
+          title: "Same model, same prompt, two servings",
+          body: (
+            <>
+              <p>
+                Every trial needs up to 128 look-alike strategies before PLACEBO can judge anything, and an AI writes them:{" "}
+                {info?.model ?? "DeepSeek V4.1 Flash"} on <b>Fireworks Ultra-fast</b>.
+              </p>
+              <p>
+                This page puts the same model on Fireworks <b>standard serving</b> beside it, with the same prompts and
+                settings, so the only difference is the serving. The benchmark was pre-registered; the race runs live.
+              </p>
+              <p>Writing speed is a request&rsquo;s output tokens over the time after its first token.</p>
+            </>
+          ),
+        }}
+      />
+      {loadErr && (
+        <p className="sp-err" role="alert">
+          {loadErr}
         </p>
-        <dl className="sp-figs" aria-busy={!info}>
-          <div>
-            <dt>writing speed, per request</dt>
-            <dd>
-              <b>{fmtX(b?.headline?.decode_x)}</b>
-              <span>
-                {fmtTokS(bu?.decode_median_tok_s)} vs {fmtTokS(bs?.decode_median_tok_s)} tok/s · benchmark
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>in real trials</dt>
-            <dd>
-              <b>{pu && ps && pu.decode_median_tok_s && ps.decode_median_tok_s ? fmtX(pu.decode_median_tok_s / ps.decode_median_tok_s) : "—"}</b>
-              <span>
-                {fmtTokS(pu?.decode_median_tok_s)} vs {fmtTokS(ps?.decode_median_tok_s)} tok/s ·{" "}
-                {((pu?.calls ?? 0) + (ps?.calls ?? 0)).toLocaleString("en-US")} calls
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>128 look-alikes on Ultra-fast</dt>
-            <dd>
-              <b>{bu?.timeline.complete ? `${fmtSec(bu.timeline.wall_ms, 1)} s` : "—"}</b>
-              <span>first request to last answer · benchmark</span>
-            </dd>
-          </div>
-        </dl>
-        {loadErr && (
-          <p className="sp-err" role="alert">
-            {loadErr}
-          </p>
-        )}
-      </header>
+      )}
 
-      <section className="hm-sec sp-sec" aria-labelledby="sp-race-title">
-        <header className="hm-sec-head">
-          <span className="hm-eyebrow">Race it yourself</span>
-          <h2 id="sp-race-title" className="hm-sec-title">
-            {info?.race.cells ?? 4} look-alikes, both servings, at the same moment
+      <section id="race" className="mod sp-console" aria-labelledby="sp-race-title">
+        <div className="mod-head">
+          <h2 id="sp-race-title" className="mod-k">
+            Live race · {info?.race.cells ?? 4} look-alikes per serving
           </h2>
-          <p className="hm-sec-lede">
-            Press race and the same {info?.race.cells ?? 4} look-alike requests leave for Ultra-fast and for standard
-            serving together. Each bar is one request: pale while the model reads the prompt, solid while it writes. The
-            text is what each one wrote, streamed back as it arrived.
-          </p>
-        </header>
-
-        <div className="sp-race">
-          <div className="sp-controls">
-            <div className="sp-pick" role="radiogroup" aria-label="Strategy to write look-alikes for">
-              {(info?.race.strategies ?? []).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={strategy === s.id}
-                  className={`sp-chip ${strategy === s.id ? "on" : ""}`}
-                  onClick={() => setStrategy(s.id)}
-                  disabled={live}
-                >
-                  {s.name}
-                </button>
-              ))}
-            </div>
-            <div className="sp-actions">
-              {record && !live && (
-                <button type="button" className="hm-link" onClick={replay} disabled={mode === "replay"}>
-                  {mode === "replay" ? "replaying…" : "Replay at real speed"}
-                </button>
-              )}
-              <button
-                type="button"
-                className="sp-go"
-                onClick={() => void start()}
-                disabled={!info || live || (budget?.left ?? 1) <= 0}
-              >
-                {live ? (
-                  <>
-                    <span className="sp-go-pulse" aria-hidden="true" /> racing…
-                  </>
-                ) : (
-                  <>
-                    <span aria-hidden="true">▶</span> Race
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <p className="sp-status micro" aria-live="polite">
-            {live
-              ? `racing: ${stratName(strategy)}`
-              : mode === "replay"
-                ? `replaying the race from ${timeAgo(record?.created_at)} at real speed`
-                : showing
-                  ? `latest race · ${stratName(record?.strategy_id ?? null)} · ${timeAgo(record?.created_at)}`
-                  : info
-                    ? "no race yet: press race"
-                    : "…"}
-            {budget && !live && (
-              <span className="sp-budget">
-                {budget.left} of {budget.per_window} races left in this {budget.window_h}-hour window
-                {info?.race.per_hour ? ` · ${info.race.per_hour} per visitor an hour` : ""}
+          <div className="mod-head-r">
+            {history.length > 0 ? (
+              <Select
+                label="History"
+                size="sm"
+                value={record?.id ?? history[0].id}
+                onChange={pickRace}
+                options={history.map((r) => ({
+                  value: r.id,
+                  label: `${stratName(r.strategy_id)} · ${timeAgo(r.created_at)}`,
+                  hint: r.summary.wall_x ? `${fmtX(r.summary.wall_x)} sooner` : r.summary.first ? "" : "unfinished",
+                }))}
+              />
+            ) : (
+              <span className="sel sel-sm sel-ph" aria-hidden="true">
+                <span className="sel-k">History</span>
+                <span className="sel-v">{info ? "no races yet" : "…"}</span>
               </span>
             )}
+            <Button size="sm" variant="secondary" icon={<IconPlay />} onClick={replay} disabled={!record || live || mode === "replay"}>
+              {mode === "replay" ? "Replaying…" : "Replay"}
+            </Button>
+            <InfoButton title="How the race works" size="sm">
+              <p>
+                Press <b>Race</b> and the same {info?.race.cells ?? 4} look-alike requests leave for Ultra-fast and for
+                standard serving at the same moment. Each bar is one request: hatched while the model reads the prompt,
+                solid while it writes; the text is what it wrote, streamed as it arrived.
+              </p>
+              <p>
+                Every race is stored and can be replayed at real speed.
+                {budget ? ` This copy runs at most ${budget.per_window} races every ${budget.window_h} hours` : ""}
+                {info?.race.per_hour ? `, ${info.race.per_hour} per visitor an hour` : ""}
+                {budget ? ", so trials keep their share of the Fireworks plan." : ""}
+              </p>
+            </InfoButton>
+          </div>
+        </div>
+        <div className="sp-console-bar">
+          <Segmented
+            label="Strategy to write look-alikes for"
+            value={strategy}
+            onChange={setStrategy}
+            options={(info?.race.strategies ?? RACE_PLACEHOLDER).map((x) => ({ value: x.id, label: x.name, disabled: live || !info }))}
+          />
+          <span className="tbar-grow" />
+          <span className="sp-budget-chip" data-tip="Races are limited so trials keep their share of the Fireworks plan">
+            {budget ? `${budget.left}/${budget.per_window} races left · ${budget.window_h} h window` : "races left · 5 h window"}
+          </span>
+          <Button variant="primary" size="lg" cost="model" icon={live ? undefined : <IconBolt />} loading={live} onClick={() => void start()} disabled={!canRace}>
+            {live ? "Racing…" : "Race"}
+          </Button>
+        </div>
+        <div className="sp-console-body">
+          <p className="sp-status" aria-live="polite">
+            {live
+              ? `Racing: ${stratName(strategy)}`
+              : mode === "replay"
+                ? `Replaying the race from ${timeAgo(record?.created_at)} at real speed`
+                : showing
+                  ? `Race · ${stratName(record?.strategy_id ?? null)} · ${timeAgo(record?.created_at)}`
+                  : info
+                    ? "No race yet: press Race"
+                    : "Loading…"}
           </p>
           {notice && (
             <p className="sp-notice" role="alert">
               {notice}
             </p>
           )}
-
-          {info && <RaceView state={race} now={now} live={live} info={info.lanes} />}
+          {info ? <RaceView state={race} now={now} live={live} info={info.lanes} /> : <div className="sk sp-race-sk" aria-hidden="true" />}
           <RaceResult state={race} cells={race.cells} />
-
           {ledger && ledger.count > 0 && (
             <p className="sp-ledger">
               <b>{ledger.count}</b> race{ledger.count === 1 ? "" : "s"} on record here: Ultra-fast finished first in{" "}
@@ -321,35 +376,83 @@ export function SpeedPage() {
         </div>
       </section>
 
-      {b && (
-        <section className="hm-sec sp-sec" aria-labelledby="sp-bench-title">
-          <header className="hm-sec-head">
-            <span className="hm-eyebrow">At trial scale</span>
-            <h2 id="sp-bench-title" className="hm-sec-title">
-              A trial asks for 128 at once
+      {b && bf?.u && bf?.s && (
+        <section className="mod sp-bench" aria-labelledby="sp-bench-title">
+          <div className="mod-head">
+            <h2 id="sp-bench-title" className="mod-k">
+              Pre-registered benchmark · 128 at once{bf.date ? ` · ${bf.date}` : ""}
             </h2>
-            <p className="hm-sec-lede">
-              The method was written and committed before the run, and every run is published, including the ones the
-              plan's usage cap cut short.
-            </p>
-          </header>
-          <BenchExhibit b={b} />
+            <div className="mod-head-r">
+              <LinkButton to={RAW_URL} external size="sm" variant="ghost" icon={<IconArrowUpRight />}>
+                Raw data
+              </LinkButton>
+              <LinkButton to={METHOD_URL} external size="sm" variant="ghost" icon={<IconArrowUpRight />}>
+                Method
+              </LinkButton>
+            </div>
+          </div>
+          <div className="sp-bench-in">
+            <div className="paper sx">
+              <p className="sx-sub">
+                The production look-alike request for the EMA 20/100 crossover, 64 in flight, the same prompts in both lanes:{" "}
+                <span className="mono">{shortModel(bf.u.model)}</span> against <span className="mono">{shortModel(bf.s.model)}</span>.
+              </p>
+              <BenchNote b={b} />
+              <BenchFigs b={b} />
+              <div className="sx-tabs">
+                <Tabs
+                  id="bench"
+                  label="Benchmark views"
+                  value={benchTab}
+                  onChange={setBenchTab}
+                  tabs={[
+                    { value: "calls", label: "Per call" },
+                    { value: "timeline", label: "Timeline" },
+                    { value: "runs", label: "Every run" },
+                  ]}
+                />
+                {benchTab === "timeline" && (
+                  <Button size="sm" variant="secondary" pressed={byFinish} onClick={() => setByFinish((v) => !v)}>
+                    Sort by finish
+                  </Button>
+                )}
+              </div>
+              <div className="sx-panel" {...tabPanelProps("bench", benchTab)}>
+                {benchTab === "calls" && <BenchCalls b={b} />}
+                {benchTab === "timeline" && <BenchTimeline b={b} byFinish={byFinish} />}
+                {benchTab === "runs" && <BenchRuns b={b} />}
+              </div>
+              <p className="sx-foot">
+                <span>{b.meta.client ? `Run from ${b.meta.client}.` : ""} Errors were counted, never retried.</span>
+              </p>
+            </div>
+          </div>
         </section>
       )}
 
       {pu && ps && (
-        <section className="hm-sec sp-sec" aria-labelledby="sp-prod-title">
-          <header className="hm-sec-head">
-            <span className="hm-eyebrow">In real trials</span>
-            <h2 id="sp-prod-title" className="hm-sec-title">
-              {(pu.calls + ps.calls).toLocaleString("en-US")} look-alike calls, by the serving that answered
+        <section className="mod sp-prodmod" aria-labelledby="sp-prod-title">
+          <div className="mod-head">
+            <h2 id="sp-prod-title" className="mod-k">
+              In real trials · {(pu.calls + ps.calls).toLocaleString("en-US")} look-alike calls by serving
             </h2>
-            <p className="hm-sec-lede">
-              PLACEBO asks Fireworks' router for Ultra-fast. When Ultra-fast was busy, the router answered {ps.calls} of
-              them on standard serving: same model, same prompts, same trials, a control nobody planned.
-            </p>
-          </header>
-          <div className="sp-prod">
+            <div className="mod-head-r">
+              <InfoButton title="A control nobody planned" size="sm">
+                <p>
+                  PLACEBO asks Fireworks&rsquo; router for Ultra-fast. When Ultra-fast was busy, the router answered {ps.calls}{" "}
+                  of them on standard serving: same model, same prompts, same trials.
+                </p>
+                <p>
+                  {pu.calls.toLocaleString("en-US")} calls in {pu.trials} trials were answered by{" "}
+                  <span className="mono">{shortModel(pu.served_model)}</span>; {ps.calls} in {ps.trials} trials by{" "}
+                  <span className="mono">{shortModel(ps.served_model)}</span>, under a trial&rsquo;s 64-at-once load.
+                  {otherModels.length ? ` ${otherModels.reduce((n, r) => n + r.calls, 0)} other call(s) were answered by a different model and are left out.` : ""}
+                </p>
+                <p>From now on a reply from any serving but Ultra-fast is sent again, so new trials are written on Ultra-fast only.</p>
+              </InfoButton>
+            </div>
+          </div>
+          <div className="sp-prod mod-body">
             {[
               { k: "Writing speed", u: pu.decode_median_tok_s, s: ps.decode_median_tok_s, fmt: (v: number | null) => `${fmtTokS(v)} tok/s`, more: true },
               { k: "First token", u: pu.ttft_median_ms, s: ps.ttft_median_ms, fmt: (v: number | null) => `${fmtSec(v)} s`, more: false },
@@ -363,13 +466,13 @@ export function SpeedPage() {
                     <i>{row.more ? "longer is faster" : "shorter is sooner"} · median</i>
                   </span>
                   <div className="sp-prod-bars">
-                    <div className="ultra">
+                    <div className="ultra" data-tip={`Ultra-fast · ${row.k.toLowerCase()}\n${row.fmt(row.u)} (median of ${pu.calls.toLocaleString("en-US")} calls)`}>
                       <i style={{ width: `${((row.u ?? 0) / max) * 100}%` }} />
                       <span>
                         Ultra-fast <b>{row.fmt(row.u)}</b>
                       </span>
                     </div>
-                    <div className="standard">
+                    <div className="standard" data-tip={`Standard serving · ${row.k.toLowerCase()}\n${row.fmt(row.s)} (median of ${ps.calls} calls)`}>
                       <i style={{ width: `${((row.s ?? 0) / max) * 100}%` }} />
                       <span>
                         Standard <b>{row.fmt(row.s)}</b>
@@ -379,41 +482,30 @@ export function SpeedPage() {
                 </div>
               );
             })}
-            <p className="sp-prod-foot">
-              {pu.calls.toLocaleString("en-US")} calls in {pu.trials} trials answered by{" "}
-              <span className="mono">{shortModel(pu.served_model)}</span>; {ps.calls} in {ps.trials} trials by{" "}
-              <span className="mono">{shortModel(ps.served_model)}</span>, under a trial's 64-at-once load.
-              {otherModels.length
-                ? ` ${otherModels.reduce((n, r) => n + r.calls, 0)} other call${otherModels.reduce((n, r) => n + r.calls, 0) === 1 ? " was" : "s were"} answered by a different model and is left out.`
-                : ""}{" "}
-              From now on a reply from any serving but Ultra-fast is sent again, so new trials are written on Ultra-fast
-              only.
-            </p>
           </div>
         </section>
       )}
 
-      <section className="hm-sec sp-sec sp-why" aria-labelledby="sp-why-title">
-        <header className="hm-sec-head">
-          <span className="hm-eyebrow">Why it matters here</span>
-          <h2 id="sp-why-title" className="hm-sec-title">
-            The placebo has to exist before the verdict can
-          </h2>
-          <p className="hm-sec-lede">
-            A strategy is judged against look-alikes written for it, on the spot. That writing is the one step that waits
-            on a model, so its speed is the difference between watching a verdict arrive and coming back later. The
-            Strategy Doctor writes its 48 treatments the same way.
+      {info && (
+      <section className="sp-why mod">
+        <div className="sp-why-text">
+          <h2 className="mod-k">Why it matters here</h2>
+          <p>
+            A strategy is judged against look-alikes written for it, on the spot. That writing is the one step that waits on a
+            model, so its speed decides whether you watch the verdict arrive. The Strategy Doctor writes its 48 treatments the
+            same way.
           </p>
-        </header>
+        </div>
         <div className="sp-ctas">
-          <Link to="/" className="hm-btn">
-            <span aria-hidden="true">▶</span> Put a strategy on trial
-          </Link>
-          <Link to="/library" className="hm-link">
-            Or start from a classic <span aria-hidden="true">→</span>
-          </Link>
+          <LinkButton to="/" variant="primary" icon={<IconPlay />}>
+            Put a strategy on trial
+          </LinkButton>
+          <LinkButton to="/library" variant="secondary" icon={<IconLayers />} iconRight={<IconArrowRight />}>
+            Start from a classic
+          </LinkButton>
         </div>
       </section>
+      )}
     </div>
   );
 }

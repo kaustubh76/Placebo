@@ -131,6 +131,11 @@ export function getSpeed(fresh = false): Promise<SpeedInfo> {
   return cached;
 }
 
+export async function getRaces(limit = 20): Promise<RaceRecord[]> {
+  const d = await request<{ races: RaceRecord[] }>(`/api/races?limit=${limit}`);
+  return Array.isArray(d.races) ? d.races : [];
+}
+
 export function getRace(id: string): Promise<RaceRecord> {
   return request<RaceRecord>(`/api/race/${encodeURIComponent(id)}`);
 }

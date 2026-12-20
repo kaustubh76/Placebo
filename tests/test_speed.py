@@ -93,6 +93,15 @@ def test_race_streams_both_lanes_and_records_a_replay(api):
     assert store.daily_output_tokens() == 100 * 2 * speed.RACE_CELLS
 
 
+def test_race_history_lists_newest_first(api):
+    c, _, _ = api
+    for sid in ("ema20_100", "tsmom28"):
+        assert c.post("/api/race", json={"strategy_id": sid}).status_code == 200
+    races = c.get("/api/races?limit=5").json()["races"]
+    assert [r["strategy_id"] for r in races] == ["tsmom28", "ema20_100"]
+    assert all("events" not in r for r in races)
+
+
 def test_race_refused_cell_is_reported_not_retried(api):
     c, calls, mp = api
     calls2: list = []

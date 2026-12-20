@@ -5,6 +5,7 @@ import { BOOT_HAS_FEED, MAX_SOURCE_CHARS, getHealth } from "../api";
 import { detectFormat, scopeWarning } from "../format";
 import type { ClaimSpec, ExampleStrategy, TrialSpec } from "../types";
 import { ClaimInput, claimToSend, exampleHook } from "./ClaimPanels";
+import { onUi } from "../ui/bus";
 
 const STORAGE_KEY = "placebo.form.v2";
 
@@ -123,6 +124,17 @@ export function LaunchRail({
   const [activeExample, setActiveExample] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  // "Put a strategy on trial" (hero button, the n key, the palette) lands the cursor in the editor
+  useEffect(
+    () =>
+      onUi("focus-launcher", () => {
+        const ta = taRef.current;
+        if (!ta) return;
+        ta.scrollIntoView({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        ta.focus({ preventScroll: true });
+      }),
+    [],
+  );
   const gutterRef = useRef<HTMLPreElement>(null);
   const settingsRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);

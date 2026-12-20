@@ -759,6 +759,12 @@ export interface HealthData {
   trial_cap: number;
   data_available: Record<string, boolean>;
   disclaimer: string;
+  protocol_version?: number;
+  live_feed?: {
+    feed?: { fetches?: number; bars_added?: number; errors?: number; last_error?: string | null; last_ok?: string | null };
+    forward?: { updates?: number; errors?: number; last_error?: string | null; last_run?: string | null };
+    loop_enabled?: boolean;
+  };
 }
 
 // ----------------------------------------------------------------------------- strategy library

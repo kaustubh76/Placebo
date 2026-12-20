@@ -324,6 +324,13 @@ async def speed_info():
     return JSONResponse({**_speed_cache["body"], "race": _race_terms()})
 
 
+@router.get("/api/races")
+async def race_history(limit: int = 20):
+    """The latest races (summaries only), newest first: for the race-history menu."""
+    rows = await asyncio.to_thread(store.list_races, max(1, min(int(limit), 100)))
+    return JSONResponse({"races": rows})
+
+
 @router.get("/api/race/{race_id}")
 async def race_replay(race_id: str):
     row = await asyncio.to_thread(store.get_race, race_id)
