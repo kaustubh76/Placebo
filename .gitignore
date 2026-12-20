@@ -16,3 +16,4 @@ eval/corpus_results.jsonl
 *.log
 .DS_Store
 deploy/seed/
+ui-audit/

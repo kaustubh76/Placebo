@@ -70,13 +70,13 @@ function score(q: string, c: Cmd): number {
     if (label.startsWith(word)) total += 100;
     else if (new RegExp(`(^|[\\s·/(-])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(hay)) total += 60;
     else if (hay.includes(word)) total += 30;
-    else {
-      // letters in order
+    else if (word.length <= 3) {
+      // short words: the letters in order, within the label
       let i = 0;
-      for (const ch of hay) if (ch === word[i]) i++;
+      for (const ch of label) if (ch === word[i]) i++;
       if (i < word.length) return 0;
       total += 8;
-    }
+    } else return 0;
   }
   return total;
 }
@@ -238,12 +238,16 @@ export function CommandPalette() {
       const rest = all.filter((c) => c.group === "Go to" || c.group === "Actions");
       return [...rec, ...rest, ...latest];
     }
-    return all
-      .map((c) => ({ c, s: score(query, c) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 40)
-      .map((x) => x.c);
+    // grouped in a fixed order, the best first within each group
+    const order: Cmd["group"][] = ["Go to", "Actions", "Trials", "Library"];
+    const scored = all.map((c) => ({ c, s: score(query, c) })).filter((x) => x.s > 0);
+    return order.flatMap((g) =>
+      scored
+        .filter((x) => x.c.group === g)
+        .sort((a, b) => b.s - a.s)
+        .slice(0, g === "Trials" ? 10 : 6)
+        .map((x) => x.c),
+    );
   }, [q, all]);
 
   useEffect(() => setActive(0), [q]);
@@ -262,7 +266,7 @@ export function CommandPalette() {
   // group headers in display order
   const groups: Array<{ name: string; items: Array<{ c: Cmd; i: number }> }> = [];
   results.forEach((c, i) => {
-    const g = q.trim() ? c.group : c.group;
+    const g = c.group;
     let last = groups[groups.length - 1];
     if (!last || last.name !== g) {
       last = { name: g, items: [] };
