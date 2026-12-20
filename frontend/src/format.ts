@@ -287,3 +287,12 @@ export function prefersReducedMotion(): boolean {
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
   );
 }
+
+/** A safety rule's name as words ("same_bar_fill" → "Same-bar fill"). */
+const SAFETY_RULE_WORDS: Record<string, string> = {
+  same_bar_fill: "Same-bar fill",
+};
+export function safetyRuleWords(rule?: string | null): string | null {
+  if (!rule) return null;
+  return SAFETY_RULE_WORDS[rule] ?? rule.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}

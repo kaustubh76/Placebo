@@ -16,11 +16,14 @@ from PIL import Image, ImageDraw, ImageFont
 FONTS = Path(__file__).resolve().parent / "assets" / "fonts"
 W, H = 1200, 630
 PAD = 64
-BG_TOP, BG_BOTTOM = (11, 16, 28), (7, 10, 18)
-TEXT, TEXT_2, MUTED, FAINT, BLUE = (238, 243, 251), (195, 207, 226), (135, 152, 179), (90, 107, 134), (91, 141, 239)
-# the app's verdict colours (frontend/src/styles.css --green/--amber/--red/--slate)
-VERDICT_COLOR = {"APPROVED": (34, 160, 107), "NO_BETTER_THAN_PLACEBO": (217, 154, 43),
-                 "FAILED_SAFETY": (229, 72, 77), "UNTRIALABLE": (135, 150, 173)}
+# paper and ink, as in the app's dossier (frontend/src/theme.css --paper*, --ink-*)
+PAPER = (246, 242, 234)
+INK, INK_2, MUTED, FAINT = (27, 26, 23), (61, 58, 51), (98, 93, 84), (141, 134, 122)
+RULE = (215, 211, 204)
+LINK = (47, 74, 120)
+VERDICT_COLOR = {"APPROVED": (29, 107, 71), "NO_BETTER_THAN_PLACEBO": (143, 90, 15),
+                 "FAILED_SAFETY": (168, 38, 31), "UNTRIALABLE": (79, 89, 103)}
+SAFETY_RULE_WORDS = {"same_bar_fill": "Same-bar fill"}
 VERDICT_SHORT = {"APPROVED": "APPROVED", "NO_BETTER_THAN_PLACEBO": "NO BETTER THAN PLACEBO",
                  "FAILED_SAFETY": "FAILED SAFETY", "UNTRIALABLE": "UNTRIALABLE"}
 DISCLAIMER = "PLACEBO tests strategies. It does not recommend trades. Test rules, not people."
@@ -113,56 +116,115 @@ def _text(draw, xy, text, font, fill, anchor="ls"):
     draw.text(xy, safe_text(text, font), font=font, fill=fill, anchor=anchor)
 
 
+def _tracked(draw, xy, text, font, fill, tracking: float):
+    """Small capitals with letter spacing (PIL has none): one glyph at a time."""
+    x, y = xy
+    for ch in safe_text(text, font):
+        draw.text((x, y), ch, font=font, fill=fill, anchor="ls")
+        x += draw.textlength(ch, font=font) + tracking
+    return x
+
+
+def _stamp(label: str, color: tuple, seed: int) -> Image.Image:
+    """The verdict pressed in ink: double border, kicker, label; a fixed speckle (seeded, so the
+    same report draws the same bytes), then rotated like a hand stamp."""
+    lf = _font("sans", 34, 800)
+    probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+    while lf.size > 18 and probe.textlength(label, font=lf) > 470:
+        lf = _font("sans", lf.size - 2, 800)
+    lw = int(probe.textlength(safe_text(label, lf), font=lf))
+    w, h = lw + 76, 128
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    ink = color + (255,)
+    d.rounded_rectangle([2, 2, w - 3, h - 3], radius=14, outline=ink, width=4)
+    d.rounded_rectangle([10, 10, w - 11, h - 11], radius=9, outline=ink, width=2)
+    kf = _font("sans", 13, 700)
+    kicker = "PLACEBO  ·  VERDICT"
+    kw = sum(probe.textlength(c, font=kf) + 3 for c in kicker) - 3
+    _tracked(d, ((w - kw) / 2, 40), kicker, kf, ink, 3)
+    _text(d, (w / 2, 86), label, lf, ink, anchor="ms")
+    d.line([(34, 100), (w - 34, 100)], fill=color + (150,), width=2)
+    # speckle: tiny gaps in the ink, deterministic
+    rnd = seed or 1
+    px = im.load()
+    for _ in range(int(w * h * 0.018)):
+        rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
+        x = rnd % w
+        rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
+        y = rnd % h
+        r, g, b, a = px[x, y]
+        if a:
+            px[x, y] = (r, g, b, int(a * 0.35))
+    return im.rotate(4, resample=Image.BICUBIC, expand=True)
+
+
 def render_card(report: dict, *, claim: dict | None = None, fingerprint: str | None = None,
                 url: str | None = None) -> bytes:
     """`claim` (optional): {"claimed", "label", "note", "net", "post", "bh", "market", "window"} as
-    display strings, from the claim check. Without it the card shows the verdict's own evidence."""
+    display strings, from the claim check. Without it the card shows the verdict's own evidence.
+    Printed like the app's dossier: paper, ink, a stamp."""
     v = report.get("verdict") or {}
     code = v.get("code", "UNTRIALABLE")
     color = VERDICT_COLOR.get(code, MUTED)
     diag = report.get("diagnosis") or v.get("diagnosis") or {}
-    img = Image.new("RGB", (W, H), BG_BOTTOM)
+    img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
-    for y in range(H):  # quiet vertical gradient, same as the app's ground
-        t = y / (H - 1)
-        d.line([(0, y), (W, y)], fill=tuple(round(BG_TOP[i] + (BG_BOTTOM[i] - BG_TOP[i]) * t) for i in range(3)))
-    d.rectangle([0, 0, W, 7], fill=color)
+    d.rectangle([22, 22, W - 23, H - 23], outline=RULE, width=1)
 
-    _text(d, (PAD, 78), "PLACEBO", _font("sans", 30, 800), TEXT)
-    _text(d, (PAD + 172, 78), "a control group for every AI trading strategy", _font("sans", 19, 400), MUTED)
+    # masthead: the journal line and one rule of ink
+    _tracked(d, (PAD, 84), "PLACEBO  ·  TRIAL DOSSIER", _font("sans", 17, 700), INK, 3.2)
+    _text(d, (W - PAD, 84), "a control group for trading strategies", _font("sans", 17, 400), MUTED, anchor="rs")
+    d.rectangle([PAD, 100, W - PAD, 102], fill=INK)
 
     label = VERDICT_SHORT.get(code, code.replace("_", " "))
-    sf = _fit(d, label, "sans", 34, 800, 560)
-    lw = d.textlength(safe_text(label, sf), font=sf)
-    d.rounded_rectangle([PAD, 112, PAD + lw + 44, 172], radius=12, outline=color, width=3)
-    _text(d, (PAD + 22, 154), label, sf, color)
+    seed = sum(ord(c) for c in (report.get("trial_id") or code)) * 2654435761 % 2**31
+    stamp = _stamp(label, color, seed)
+    img.paste(stamp, (PAD - 6, 128), stamp)
+    right = PAD + stamp.width + 28
     title = diag.get("title")
     if title:
-        tf = _fit(d, title, "sans", 40, 700, W - 2 * PAD - lw - 90)
-        _text(d, (PAD + lw + 76, 156), title, tf, TEXT)
+        _tracked(d, (right, 160), "DIAGNOSIS", _font("sans", 14, 700), color, 2.4)
+        tf = _fit(d, title, "sans", 46, 650, W - PAD - right)
+        _text(d, (right, 214), title, tf, INK)
+        head = diag.get("headline") or ""
+        if head and not (claim and claim.get("claimed")):
+            hf = _font("sans", 20, 400)
+            for j, line in enumerate(_wrap(d, safe_text(head, hf), hf, W - PAD - right, 3)):
+                _text(d, (right, 252 + j * 28), line, hf, INK_2)
 
     if claim and claim.get("claimed"):
         col_w = (W - 2 * PAD - 60) // 2
+        top = 336
+        d.line([(PAD, top - 22), (W - PAD, top - 22)], fill=RULE, width=1)
         for i, (cap, val, sub, fill) in enumerate((
-                ("THE POST", claim["claimed"], f"{claim.get('label', '')}{' · ' + claim['note'] if claim.get('note') else ''}", TEXT),
+                ("THE POST CLAIMED", claim["claimed"], f"{claim.get('label', '')}{' · ' + claim['note'] if claim.get('note') else ''}", INK),
                 ("SAME RULES · REAL FILLS + COSTS", claim.get("net") or "—",
                  " · ".join(x for x in (claim.get("market"), claim.get("window")) if x), color))):
             x = PAD + i * (col_w + 60)
-            _text(d, (x, 236), cap, _font("mono", 15, 600), MUTED)
-            vf = _fit(d, val, "sans", 96, 800, col_w)
-            _text(d, (x, 336), val, vf, fill)
-            for j, line in enumerate(_wrap(d, sub, _font("sans", 19, 400), col_w, 2)):
-                _text(d, (x, 374 + j * 26), line, _font("sans", 19, 400), TEXT_2)
+            _tracked(d, (x, top + 14), cap, _font("sans", 13, 700), MUTED, 2)
+            vf = _fit(d, val, "sans", 80, 750, col_w)
+            _text(d, (x, top + 96), val, vf, fill)
+            for j, line in enumerate(_wrap(d, sub, _font("sans", 18, 400), col_w, 2)):
+                _text(d, (x, top + 128 + j * 24), line, _font("sans", 18, 400), INK_2)
         extra = "   ·   ".join(x for x in (
             f"as a post would show it: {claim['post']}" if claim.get("post") else None,
             f"buy & hold: {claim['bh']}" if claim.get("bh") else None) if x)
         if extra:
-            _text(d, (PAD, 466), extra, _font("sans", 21, 500), MUTED)
+            _text(d, (PAD, 504), extra, _font("sans", 19, 500), MUTED)
+    elif code == "FAILED_SAFETY" and ((report.get("safety") or {}).get("first_diff") or {}).get("rule"):
+        fd = report["safety"]["first_diff"]
+        d.line([(PAD, 392), (W - PAD, 392)], fill=RULE, width=1)
+        where = f"CAUGHT ON LINE {fd['line']}" if fd.get("line") else "CAUGHT"
+        _tracked(d, (PAD, 432), where, _font("sans", 14, 700), color, 2.4)
+        rule = SAFETY_RULE_WORDS.get(fd["rule"]) or str(fd["rule"]).replace("_", " ").capitalize()
+        _text(d, (PAD, 476), rule, _font("sans", 30, 650), INK)
+        if fd.get("reason"):
+            rx = PAD + int(d.textlength(safe_text(rule, _font("sans", 30, 650)), font=_font("sans", 30, 650))) + 24
+            rf = _font("sans", 18, 400)
+            for j, line in enumerate(_wrap(d, safe_text(str(fd["reason"]), rf), rf, W - PAD - rx, 2)):
+                _text(d, (rx, 462 + j * 24), line, rf, INK_2)
     else:
-        head = diag.get("headline") or report.get("explanation") or ""
-        hf = _font("sans", 26, 400)
-        for j, line in enumerate(_wrap(d, safe_text(head, hf), hf, W - 2 * PAD, 4)):
-            _text(d, (PAD, 238 + j * 38), line, hf, TEXT_2)
         st = report.get("stats") or {}
         if st.get("placebo_rank") is not None:
             # rank and control sizes only: the headline above already states the percentages
@@ -170,14 +232,15 @@ def render_card(report: dict, *, claim: dict | None = None, fingerprint: str | N
             n_null = (report.get("random_null") or {}).get("n")
             if n_null:
                 parts.append(f"{n_null} random-timing controls")
-            _text(d, (PAD, 466), "   ·   ".join(parts), _font("sans", 21, 500), MUTED)
+            d.line([(PAD, 392), (W - PAD, 392)], fill=RULE, width=1)
+            _text(d, (PAD, 440), "   ·   ".join(parts), _font("sans", 22, 500), INK_2)
 
-    d.line([(PAD, 506), (W - PAD, 506)], fill=(30, 37, 52), width=2)
+    d.line([(PAD, 528), (W - PAD, 528)], fill=RULE, width=1)
     if url:
-        _text(d, (PAD, 548), url.replace("https://", "").replace("http://", ""), _font("mono", 19, 600), BLUE)
+        _text(d, (PAD, 566), url.replace("https://", "").replace("http://", ""), _font("mono", 19, 600), LINK)
     if fingerprint:
-        _text(d, (W - PAD, 548), f"evidence {fingerprint}", _font("mono", 16, 500), FAINT, anchor="rs")
-    _text(d, (PAD, 588), DISCLAIMER, _font("sans", 16, 400), FAINT)
+        _text(d, (W - PAD, 566), f"evidence {fingerprint}", _font("mono", 16, 500), FAINT, anchor="rs")
+    _text(d, (PAD, 598), DISCLAIMER, _font("sans", 15, 400), MUTED)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)

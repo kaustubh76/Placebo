@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { gateDigits } from "../../flow";
-import { fmtDay, fmtNum, verdictColor } from "../../format";
+import { fmtDay, fmtNum, safetyRuleWords, verdictColor } from "../../format";
 import type { ShowcaseGate, ShowcaseRun } from "../../types";
 import { claimedValue, metricLabel, pp } from "../ClaimPanels";
 import { InkStamp } from "../dossier/InkStamp";
@@ -153,14 +153,10 @@ export function GatesPlate({ run, kicker }: { run: ShowcaseRun; kicker: string }
   );
 }
 
-const RULE_WORDS: Record<string, string> = {
-  same_bar_fill: "Same-bar fill",
-};
-
 /** Exhibit: the line of source a strategy was caught on, with the rule it broke. */
 export function SafetyPlate({ run, kicker }: { run: ShowcaseRun; kicker: string }) {
   const s = run.figures?.safety;
-  const rule = s?.rule ? (RULE_WORDS[s.rule] ?? s.rule.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())) : null;
+  const rule = safetyRuleWords(s?.rule);
   return (
     <Plate run={run} kicker={kicker}>
       {s?.code ? (
