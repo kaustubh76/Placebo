@@ -197,21 +197,24 @@ def render_card(report: dict, *, claim: dict | None = None, fingerprint: str | N
         col_w = (W - 2 * PAD - 60) // 2
         top = 336
         d.line([(PAD, top - 22), (W - PAD, top - 22)], fill=RULE, width=1)
-        for i, (cap, val, sub, fill) in enumerate((
-                ("THE POST CLAIMED", claim["claimed"], f"{claim.get('label', '')}{' · ' + claim['note'] if claim.get('note') else ''}", INK),
-                ("SAME RULES · REAL FILLS + COSTS", claim.get("net") or "—",
-                 " · ".join(x for x in (claim.get("market"), claim.get("window")) if x), color))):
+        # under the measured number: where it was measured, then (when the re-run gave them) the
+        # post-style figure and buy & hold — two lines per column at most, so nothing collides
+        extra = " · ".join(x for x in (
+            f"as a post would show it {claim['post']}" if claim.get("post") else None,
+            f"buy & hold {claim['bh']}" if claim.get("bh") else None) if x)
+        where = " · ".join(x for x in (claim.get("market"), claim.get("window")) if x)
+        for i, (cap, val, lines, fill) in enumerate((
+                ("THE POST CLAIMED", claim["claimed"],
+                 [f"{claim.get('label', '')}{' · ' + claim['note'] if claim.get('note') else ''}"], INK),
+                ("SAME RULES · REAL FILLS + COSTS", claim.get("net") or "—", [where, extra], color))):
             x = PAD + i * (col_w + 60)
             _tracked(d, (x, top + 14), cap, _font("sans", 13, 700), MUTED, 2)
             vf = _fit(d, val, "sans", 80, 750, col_w)
             _text(d, (x, top + 96), val, vf, fill)
-            for j, line in enumerate(_wrap(d, sub, _font("sans", 18, 400), col_w, 2)):
-                _text(d, (x, top + 128 + j * 24), line, _font("sans", 18, 400), INK_2)
-        extra = "   ·   ".join(x for x in (
-            f"as a post would show it: {claim['post']}" if claim.get("post") else None,
-            f"buy & hold: {claim['bh']}" if claim.get("bh") else None) if x)
-        if extra:
-            _text(d, (PAD, 504), extra, _font("sans", 19, 500), MUTED)
+            sf = _font("sans", 18, 400)
+            wrapped = [w for text in lines if text for w in _wrap(d, text, sf, col_w, 2)][:2]
+            for j, line in enumerate(wrapped):
+                _text(d, (x, top + 128 + j * 24), line, sf, INK_2)
     elif code == "FAILED_SAFETY" and ((report.get("safety") or {}).get("first_diff") or {}).get("rule"):
         fd = report["safety"]["first_diff"]
         d.line([(PAD, 392), (W - PAD, 392)], fill=RULE, width=1)
