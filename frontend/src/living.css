@@ -572,6 +572,64 @@
   }
 }
 
+/* ---- home section heads: a lit index on a rule, then the title with its summary beside it --------------- */
+.hm-sec-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: end;
+  gap: 14px 48px;
+  max-width: none;
+  margin-bottom: 24px;
+}
+.hm-sec-head.stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hm-sec-mark {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hm-sec-n {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(109, 74, 255, 0.38), rgba(47, 95, 239, 0.26));
+  box-shadow:
+    inset 0 0 0 1px rgba(178, 160, 255, 0.45),
+    0 0 18px -4px rgba(124, 92, 255, 0.75);
+  font: 600 11px/1 var(--mono);
+  color: #ece7ff;
+}
+.hm-sec-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(178, 160, 255, 0.5), rgba(178, 160, 255, 0));
+}
+.hm-sec-head .hm-sec-title {
+  margin: 0;
+  font-size: clamp(30px, 3.2vw, 44px);
+}
+.hm-sec-head .hm-sec-lede {
+  margin: 0;
+  justify-self: end;
+  max-width: 52ch;
+}
+.hm-sec-head.stack .hm-sec-lede {
+  justify-self: start;
+}
+@media (max-width: 900px) {
+  .hm-sec-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-sec-head .hm-sec-lede {
+    justify-self: start;
+  }
+}
+
 /* ---- speed: Ultra-fast in the accent, standard serving in slate (visible on the dark ground and on paper) --- */
 :root {
   --sp-ultra: #9b8cff;

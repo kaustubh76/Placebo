@@ -92,23 +92,32 @@ Then, on every finished trial:
 
   Test rules, not people: no creator names anywhere.
 
-| Paste a strategy | Strategy library | Strategy Doctor on the library |
+| Build a rule, or paste one | Strategy library | Strategy Doctor on the library |
 |---|---|---|
 | ![Trial page](docs/screenshots/trial.png) | ![Strategy library](docs/screenshots/library.png) | ![Doctor results](docs/screenshots/doctor.png) |
 | **The ledger, with a peek** | **⌘K: search anything** | **Speed: the live race** |
 | ![Ledger and peek drawer](docs/screenshots/ledger.png) | ![Command palette](docs/screenshots/palette.png) | ![Speed page](docs/screenshots/speed.png) |
 
-**The interface.** Every page works like an instrument panel:
-- **Control bars:** clickable figure chips, segmented filters, menus and search. Filters, sort and the open peek live in the URL.
-- **Peek drawers:** lists open a drawer with the stamp, the look-alike histogram, the gates and the setup, without leaving the page.
-- **Search:** **⌘K** (Ctrl K) covers every page, public trial and library result.
-- **Keyboard shortcuts:** **?** lists them all. They include:
-  - **j/k**, **space**, **enter**, **p** and **c** in lists;
-  - **g** plus a letter to jump to a page.
-- **Replays:** a transport with pause, 1×/2×/4× and skip.
-- **Charts:**
-  - click a histogram bar to list the look-alikes in it;
-  - the equity curve has toggles, zoom to holdout, and ← → scrubbing.
+**The interface.**
+- **The control group, drawn:** the home page draws a real stored trial's placebo group, one dot per AI
+  look-alike and per random-timing twin. The dots drift around the pointer; a click pours them into that
+  trial's histogram with the strategy's own score marked (compare a strategy that ended no better than a
+  placebo with one that was approved). The live chamber stands on the same field while a trial runs.
+- **Rule builder:** pick a template (trend crossover, RSI dip, breakout, momentum), tune it with sliders, read
+  the rule in one sentence, see the server's own validity check (`POST /api/strategies/validate`, no model
+  calls), then run it. What runs is an ordinary strategy-language document; the paste tab takes the rest.
+- **Lists:** each opens with a chart that is also a control: a verdict wall for the ledger and the library,
+  forward return against holding the coin for forward trials. Row actions are always visible, and lists open
+  a peek drawer (stamp, look-alike histogram, gates) without leaving the page. Filters, sort and the open
+  peek live in the URL.
+- **Dossier:** each gate opens a card (its question, the value against the bar, what it measures, a jump to
+  the evidence); findings are cards with the numbers behind them; the dock carries the chapters as a jump
+  bar. Save PDF prints every card and evidence row open.
+- **Replays:** pause, 1×/2×/4× and skip drive the stage itself, and the controls stay until the dossier opens.
+- **Search and keys:** **⌘K** (Ctrl K) covers every page, public trial and library result; **?** lists the
+  shortcuts (**j/k**, **space**, **enter**, **p**, **c** in lists; **g** plus a letter to jump to a page).
+- **Charts:** click a histogram bar to list the look-alikes in it; the equity curve has toggles, zoom to
+  holdout, and ← → scrubbing.
 - **Actions that spend model calls** are marked ◆.
 
 `scripts/ui_audit.mjs` checks every page at 1440, 1024, 768, 390 and 320 px. It looks for:
@@ -117,6 +126,9 @@ Then, on every finished trial:
 - layout shift;
 - dead or freezing buttons (it never clicks a ◆ action);
 - the palette, sheet and drawer flows.
+
+Contrast is checked against what text actually sits on: translucent layers are blended over the page's ground,
+and text on a gradient (a lit button, a glass card) is scored against the gradient's worst colour stop.
 
 > **Disclaimer:** PLACEBO tests strategies. It does not recommend trades. Past performance does not
 > predict future results. Forward trials are paper only.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SecMark } from "../home/HomeSections";
 import { Link } from "../../router";
 import type { SpeedInfo } from "../../speedApi";
 import { fmtTokS, fmtX, getSpeed, sameModelRows } from "../../speedApi";
@@ -25,8 +26,8 @@ export function SpeedBand() {
   return (
     <section className="hm-sec sp-band" aria-labelledby="sp-band-title">
       <div className="sp-band-text">
-        <header className="hm-sec-head">
-          <span className="hm-eyebrow">Speed · Fireworks Ultra-fast</span>
+        <header className="hm-sec-head stack">
+          <SecMark n="02" eyebrow="Speed · Fireworks Ultra-fast" />
           <h2 id="sp-band-title" className="hm-sec-title">
             The look-alikes are written at {fmtTokS(u.decode_median_tok_s)} tokens a second.
           </h2>

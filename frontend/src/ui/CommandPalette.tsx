@@ -149,7 +149,11 @@ function trialCommands(trials: TrialListItem[]): Cmd[] {
     .map((t) => ({
       id: `t:${t.id}`,
       group: "Trials" as const,
-      label: t.name || (t.preview || "").split("\n")[0].slice(0, 60) || `Trial ${t.id}`,
+      // an unnamed strategy-language trial would otherwise show its JSON as a name
+      label:
+        t.name ||
+        ((t.preview || "").trim().startsWith("{") ? "Strategy-language rule" : (t.preview || "").split("\n")[0].slice(0, 60)) ||
+        `Trial ${t.id}`,
       meta: `${t.verdict ? verdictShort(t.verdict) : t.status} · ${COIN(t.asset)} ${t.timeframe}`,
       keywords: `${t.id} ${t.format} ${t.verdict_label ?? ""}`,
       icon: <IconDot />,

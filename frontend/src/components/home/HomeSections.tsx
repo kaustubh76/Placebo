@@ -111,7 +111,7 @@ export function TrialSteps({ runs, onReplay }: { runs: ShowcaseRun[] | null; onR
   if (runs === null) {
     return (
       <section className="hm-sec hm-deck" aria-busy="true" aria-label="Three trials from the ledger">
-        <SecHead eyebrow="How a trial works" title="Three trials from the ledger" />
+        <SecHead n="01" eyebrow="How a trial works" title="Three trials from the ledger" />
         <div className="deck mod deck-skel" aria-hidden="true">
           <div className="sk deck-skel-tabs" />
           <div className="deck-body">
@@ -135,6 +135,7 @@ export function TrialSteps({ runs, onReplay }: { runs: ShowcaseRun[] | null; onR
     <section className="hm-sec hm-deck" aria-labelledby="hm-steps-title">
       <SecHead
         id="hm-steps-title"
+        n="01"
         eyebrow="How a trial works"
         title="Three trials from the ledger"
         lede="Real runs, stored with every number they were judged on."
@@ -185,10 +186,24 @@ export function TrialSteps({ runs, onReplay }: { runs: ShowcaseRun[] | null; onR
   );
 }
 
-function SecHead({ id, eyebrow, title, lede }: { id?: string; eyebrow: string; title: string; lede?: ReactNode }) {
+/** A home section's head: a lit index and its label on a rule, then the title with its one-line summary beside it
+ *  (stacked on narrow screens). Shared with the speed band (SpeedBand.tsx) through SecMark. */
+export function SecMark({ n, eyebrow }: { n: string; eyebrow: string }) {
+  return (
+    <span className="hm-sec-mark">
+      <span className="hm-sec-n" aria-hidden="true">
+        {n}
+      </span>
+      <span className="hm-eyebrow">{eyebrow}</span>
+      <i className="hm-sec-rule" aria-hidden="true" />
+    </span>
+  );
+}
+
+function SecHead({ id, n, eyebrow, title, lede }: { id?: string; n: string; eyebrow: string; title: string; lede?: ReactNode }) {
   return (
     <header className="hm-sec-head">
-      <span className="hm-eyebrow">{eyebrow}</span>
+      <SecMark n={n} eyebrow={eyebrow} />
       <h2 id={id} className="hm-sec-title">
         {title}
       </h2>
@@ -215,6 +230,7 @@ export function ClaimsTable({
     <section className="hm-sec hm-claims" aria-labelledby="hm-claims-title" aria-busy={claims === null}>
       <SecHead
         id="hm-claims-title"
+        n="03"
         eyebrow="Claim on trial"
         title="Saw a backtest in a post?"
         lede="Paste its rules and the number it claimed. PLACEBO runs the same rules with next-bar fills and real costs, then puts them on trial."
@@ -309,6 +325,7 @@ export function LedgerSection({ totals, refreshKey }: { totals: LedgerTotals | n
     <section className="hm-sec hm-ledger" aria-labelledby="hm-ledger-title">
       <SecHead
         id="hm-ledger-title"
+        n="04"
         eyebrow="The ledger"
         title="Every public trial stays on the record."
         lede="Each public trial keeps its full report, an evidence fingerprint, and a recording you can replay."
