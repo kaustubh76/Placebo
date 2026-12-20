@@ -54,3 +54,42 @@ There are 3 repeats per lane, run one at a time in the order **U, S, S, U, U, S*
 ## What this does not claim
 
 The comparison is one model, one workload, one day and one client. Standard serving is shared serverless capacity, so its speed varies with load. The live race on `/speed` lets anyone measure it again.
+
+## Outcome of the run (added after it ran, 20 Dec 2026)
+
+This section was written after the results, and nothing above it changed.
+
+- **The run:** started 11:14:24 UTC and finished 11:15:08 UTC, in the registered order U, S, S, U, U, S.
+- **What stopped it:** the account's Fireworks Nexus plan has a rolling 5-hour usage cap. It was reached
+  during the first standard run. From then on Fireworks refused calls with `usage_limit_reached`: 530 of
+  the 768 calls.
+
+| Run | Answered | Refused (plan cap) |
+|---|---|---|
+| Ultra-fast 1 | 128 / 128 | 0 |
+| Standard 1 | 97 / 128 | 31 |
+| Standard 2 | 13 / 128 | 115 |
+| Ultra-fast 2 | 0 / 128 | 128 |
+| Ultra-fast 3 | 0 / 128 | 128 |
+| Standard 3 | 0 / 128 | 128 |
+
+- **The headline was not measured.** No standard run, and only one Ultra-fast run, answered all 128
+  calls, so the registered headline (the median over three runs per lane of the time to the last
+  answer) does not exist. No time-to-finish ratio is claimed from this benchmark.
+- **What was measured**, over every answered call:
+
+  | Lane | Answered calls | Writing speed, median | First token, median |
+  |---|---|---|---|
+  | Ultra-fast | 128 | 1,877 tok/s | 1.37 s |
+  | Standard | 110 | 488 tok/s | 1.71 s |
+
+  The single complete Ultra-fast run took 4.0 s from the first request to the last answer.
+- **Why it was not re-run:** the same key serves the public site's trials, so a re-run could cut the
+  site off for hours. The project owner chose not to spend more of the cap.
+- **What replaces the headline:**
+  - the live race on `/speed`, which measures both servings on demand;
+  - the run log of real trials, where the router served 173 look-alike calls on standard serving
+    (434 tok/s against Ultra-fast's 1,296 tok/s over 6,046 calls).
+- **A few bursts:** a few calls in both lanes delivered the whole answer in one network burst, so their
+  writing time is near zero and their speed reads in the tens of thousands of tok/s. They are kept, as
+  registered. Medians are robust to them, and the plots draw them at the axis edge.

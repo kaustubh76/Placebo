@@ -19,6 +19,7 @@ RUN useradd --create-home --uid 1000 placebo && mkdir -p /var/data
 COPY backend backend
 COPY data/loader.py data/fetch_klines.py data/
 COPY trials trials
+COPY bench bench
 COPY --from=web /web/dist frontend/dist
 COPY deploy/seed seed
 COPY deploy/entrypoint.sh entrypoint.sh
