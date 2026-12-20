@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { fmtInt, fmtPct, fmtTokens } from "../format";
 import { assumptionsOf } from "../flow";
+import { usePrinting } from "../hooks";
 import { EASE_OUT } from "../motion";
 import type { TrialReport } from "../types";
 import {
@@ -154,6 +155,8 @@ export function Evidence({
   }, [code, report]);
 
   const [open, setOpen] = useState<Set<string>>(initialOpen);
+  // Save PDF prints every row open: a closed row's body is not in the page at all
+  const printing = usePrinting();
 
   useEffect(() => {
     if (!focus) return;
@@ -189,7 +192,7 @@ export function Evidence({
   return (
     <div className="ev-list">
       {rows.map((r) => {
-        const isOpen = open.has(r.key);
+        const isOpen = printing || open.has(r.key);
         return (
           <div key={r.key} id={`ev-${r.key}`} className={`ev ${isOpen ? "open" : ""} ${focus?.key === r.key ? "focused" : ""}`}>
             <button

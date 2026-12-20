@@ -150,7 +150,7 @@ export function ResultView({
       className={`result paper sheet ${handoff ? "handoff" : ""}`}
       style={{ ["--vcolor" as string]: verdictColor(report.verdict?.code) }}
     >
-      <DossierDock trialId={trialId} report={report} onReplay={onReplay} canDoctor={canDoctor} canLive={canLive} />
+      <DossierDock trialId={trialId} report={report} onReplay={onReplay} canDoctor={canDoctor} canLive={canLive} chapters={chapters} />
       <div className="print-head" aria-hidden="true">
         <span className="micro">placebo · trial dossier · {trialId}</span>
         <span className="micro">{`${window.location.origin}/trial/${trialId}`}</span>

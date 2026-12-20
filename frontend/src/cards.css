@@ -1,0 +1,356 @@
+/* ==========================================================================
+   PLACEBO — the dossier, made to be explored: gate cards (gx-) under the scorecard, finding cards (fx-), the
+   dock's chapter pills, and sticky offsets that clear the dock. All on paper: ink tokens only. Loaded last.
+   ========================================================================== */
+
+/* ---- gate tiles are buttons now: cancel the UA button look without touching the tiles' own borders */
+:where(button.vit) {
+  appearance: none;
+  margin: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+button.vit {
+  cursor: pointer;
+}
+.paper button.vit:hover {
+  background: rgba(27, 26, 23, 0.035);
+}
+.paper button.vit:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--paper-ink);
+}
+.paper button.vit.active {
+  background: rgba(27, 26, 23, 0.05);
+  box-shadow: inset 0 -3px 0 var(--vcolor, var(--paper-ink));
+}
+/* the scorecard's bars and dots in ink on paper (they kept the chamber's bright colours) */
+.paper .vit-fill.good,
+.paper .vit-dot.good {
+  background: var(--ink-green);
+}
+.paper .vit-fill.bad,
+.paper .vit-dot.bad {
+  background: var(--ink-red);
+}
+.paper .vit-fill.dim,
+.paper .vit-dot.dim {
+  background: var(--ink-slate);
+}
+
+/* ---- the opened gate */
+.gx-card {
+  --gx-tone: var(--ink-slate);
+  margin: 12px 0 6px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--paper-line);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 10px 24px -18px rgba(27, 26, 23, 0.35);
+}
+.gx-card.good {
+  --gx-tone: var(--ink-green);
+}
+.gx-card.bad {
+  --gx-tone: var(--ink-red);
+}
+.gx-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.gx-label {
+  font: 700 11px/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-ink);
+}
+.gx-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gx-tone) 40%, transparent);
+  background: color-mix(in srgb, var(--gx-tone) 10%, transparent);
+  font: 650 11.5px/1 var(--sans);
+  color: var(--gx-tone);
+}
+.gx-close {
+  margin-left: auto;
+}
+.gx-q {
+  margin: 10px 0 0;
+  font: 600 19px/1.3 var(--display);
+  color: var(--paper-ink);
+}
+.gx-bar {
+  position: relative;
+  height: 10px;
+  margin: 14px 0 6px;
+  border-radius: 999px;
+  background: rgba(27, 26, 23, 0.08);
+}
+.gx-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--gx-tone);
+}
+.gx-th {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--paper-ink);
+}
+.gx-nums {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--paper-ink-2);
+}
+.gx-nums b {
+  color: var(--gx-tone);
+}
+.gx-def {
+  margin: 8px 0 0;
+  max-width: 82ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--paper-ink-2);
+}
+.gx-foot {
+  margin-top: 12px;
+}
+.gx-all {
+  display: grid;
+  gap: 8px;
+}
+
+/* ---- findings as cards */
+.fx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fx {
+  --fx-tone: var(--ink-slate);
+  position: relative;
+  padding: 14px 16px 14px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--paper-line);
+  background: rgba(255, 255, 255, 0.5);
+  break-inside: avoid;
+}
+.fx::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--fx-tone);
+}
+.fx.critical {
+  --fx-tone: var(--ink-red);
+}
+.fx.warning {
+  --fx-tone: var(--ink-amber);
+}
+.fx.positive {
+  --fx-tone: var(--ink-green);
+}
+.fx-top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.fx-sev {
+  flex-shrink: 0;
+  min-width: 76px;
+  font: 700 10.5px/1.2 var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fx-tone);
+}
+.fx-title {
+  margin: 0;
+  font: 650 16px/1.3 var(--sans);
+  color: var(--paper-ink);
+}
+.fx-detail,
+.fx-ev,
+.fx-actions {
+  margin-left: 88px;
+}
+.fx-detail {
+  margin-top: 5px;
+  margin-bottom: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--paper-ink-2);
+}
+.fx-ev {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px 16px;
+  margin-top: 10px;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(27, 26, 23, 0.04);
+}
+.fx-ev div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fx-ev dt {
+  font: 600 10.5px/1.25 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+.fx-ev dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--paper-ink);
+  overflow-wrap: anywhere;
+}
+.fx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.fx-rx {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--paper-line);
+  font: 600 11.5px/1 var(--sans);
+  color: var(--paper-ink-2);
+}
+@media (max-width: 640px) {
+  .fx-top {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .fx-detail,
+  .fx-ev,
+  .fx-actions {
+    margin-left: 0;
+  }
+}
+@media print {
+  .fx-actions .btn,
+  .gx-close,
+  .gx-foot {
+    display: none !important;
+  }
+}
+
+/* ---- the dock's chapter pills (a jump bar that follows the chapter in view) */
+.dock-ch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dock-ch::-webkit-scrollbar {
+  display: none;
+}
+.dock-ch-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 550 12.5px/1 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--t-fast),
+    color var(--t-fast);
+}
+.dock-ch-b:hover {
+  color: var(--text);
+  background: rgba(214, 206, 255, 0.08);
+}
+.dock-ch-b.on {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(109, 74, 255, 0.5), rgba(47, 95, 239, 0.36));
+  box-shadow: inset 0 0 0 1px rgba(178, 160, 255, 0.45);
+}
+.dock-ch-n {
+  font: 600 10.5px/1 var(--mono);
+  opacity: 0.75;
+}
+@media (max-width: 1100px) {
+  /* the dock carries the chapters once it is showing: the narrow sticky chapter bar steps aside */
+  .result:has(.dock) .contents {
+    display: none;
+  }
+  .dock .dock-diag {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  /* a phone: the verdict and the actions on the first row, the chapters on their own scrolling row */
+  .dock {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .dock-ch {
+    order: 10;
+    flex-basis: 100%;
+    margin: 0;
+    padding-top: 4px;
+    border-top: 1px solid rgba(214, 206, 255, 0.12);
+  }
+  .dock .dock-tid {
+    display: none;
+  }
+  .dock-ch-b {
+    padding: 0 9px;
+  }
+  .dock-ch-b .dock-ch-n {
+    display: none;
+  }
+  .paper .chapter,
+  .paper .result-sec,
+  .paper [id="lookalikes"],
+  .paper [id="edge"],
+  .paper [id="exhibits"] {
+    scroll-margin-top: calc(var(--bar-h) + 104px);
+  }
+}
+/* the contents column and jumped-to sections clear the dock (it sits at the bar + 8 px, ~42 px tall) */
+@media (min-width: 1101px) {
+  .paper .contents {
+    top: calc(var(--bar-h) + 64px);
+  }
+}
+.paper .chapter,
+.paper .result-sec,
+.paper [id="lookalikes"],
+.paper [id="edge"],
+.paper [id="exhibits"] {
+  scroll-margin-top: calc(var(--bar-h) + 66px);
+}
