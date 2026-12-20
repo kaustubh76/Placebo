@@ -135,26 +135,52 @@ const CHECKS = () => {
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   };
   const blend = (t, b) => ({ r: t.r * t.a + b.r * (1 - t.a), g: t.g * t.a + b.g * (1 - t.a), b: t.b * t.a + b.b * (1 - t.a), a: 1 });
+  // the page's ground under every translucent layer (theme.css --ink), and the dossier's paper
+  const INK = { r: 10, g: 9, b: 19, a: 1 };
+  const PAPER = { r: 246, g: 242, b: 234, a: 1 };
+  // every background the text could sit on: a gradient fans out into one candidate per colour stop, so text
+  // on a gradient (a lit button, a glass card) is scored against its worst stop instead of being skipped
   const bgOf = (el) => {
     const stack = [];
-    let hasImage = false;
+    let unknown = false;
     for (let e = el; e; e = e.parentElement) {
       const cs = getComputedStyle(e);
-      if (cs.backgroundImage && cs.backgroundImage !== "none" && !cs.backgroundImage.startsWith("url(")) hasImage = true;
+      const img = cs.backgroundImage;
       const c = parse(cs.backgroundColor);
+      if (img && img !== "none" && !img.startsWith("url(")) {
+        const stops = (img.match(/rgba?\([^)]+\)/g) || []).map(parse).filter(Boolean);
+        if (!stops.length) {
+          unknown = true;
+          break;
+        }
+        stack.push({ stops, under: c && c.a > 0 ? c : null });
+        if (stops.every((st) => st.a >= 1) || (c && c.a >= 1)) break;
+        continue;
+      }
       if (c && c.a > 0) {
-        stack.push(c);
+        stack.push({ c });
         if (c.a >= 1) break;
       }
       // a .paper sheet whose paper is painted by a pseudo-element: the text sits on paper
       if (e.classList && e.classList.contains("paper")) {
-        stack.push({ r: 246, g: 242, b: 234, a: 1 });
+        stack.push({ c: PAPER });
         break;
       }
     }
-    let acc = el.closest('.paper') ? { r: 246, g: 242, b: 234, a: 1 } : { r: 13, g: 12, b: 11, a: 1 };
-    for (let i = stack.length - 1; i >= 0; i--) acc = blend(stack[i], acc);
-    return { c: acc, hasImage };
+    let cands = [el.closest(".paper") ? PAPER : INK];
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const lv = stack[i];
+      if (lv.c) cands = cands.map((b) => blend(lv.c, b));
+      else {
+        const next = [];
+        for (const b of cands) {
+          const b2 = lv.under ? blend(lv.under, b) : b;
+          for (const st of lv.stops) next.push(blend(st, b2));
+        }
+        cands = next.length > 24 ? next.filter((_, k) => k % Math.ceil(next.length / 24) === 0) : next;
+      }
+    }
+    return { cands, unknown };
   };
   const seen = new Set();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -167,13 +193,18 @@ const CHECKS = () => {
     if (el.closest(".tip, .uipop, .pal-root, .drawer-root, .sr-only, [aria-hidden=true], svg, .stamp, .ink-stamp, button:disabled, .hx-plot")) continue;
     const cs = getComputedStyle(el);
     if (Number(cs.opacity) < 0.95) continue;
-    let fg = parse(cs.color);
-    if (!fg) continue;
-    const { c: bg, hasImage } = bgOf(el);
-    if (hasImage) continue;
-    fg = blend(fg, bg);
-    const L1 = lum(fg), L2 = lum(bg);
-    const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    // gradient-filled text has no single colour to score
+    if (cs.backgroundClip === "text" || cs.webkitBackgroundClip === "text") continue;
+    const fg0 = parse(cs.color);
+    if (!fg0 || fg0.a === 0) continue;
+    const { cands, unknown } = bgOf(el);
+    if (unknown) continue;
+    let ratio = Infinity;
+    for (const bg of cands) {
+      const fg = blend(fg0, bg);
+      const L1 = lum(fg), L2 = lum(bg);
+      ratio = Math.min(ratio, (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05));
+    }
     const size = parseFloat(cs.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
     if (ratio < (large ? 3 : 4.5)) out.contrast.push(`${tag(el)} "${n.textContent.trim().slice(0, 28)}" ${ratio.toFixed(2)}`);

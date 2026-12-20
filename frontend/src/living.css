@@ -1,0 +1,633 @@
+/* ==========================================================================
+   PLACEBO — the living control group. Loaded last.
+   The ground is lit (ui/Backdrop.tsx), panels are frosted glass over that light, actions are lit buttons and
+   cards, and the home hero draws a real trial's placebo group (ui/ControlField.tsx). Paper verdicts stay paper.
+   Prefixes: amb- (backdrop), ac- (action cards), lf- (the field), hh- (home hero, shared with instrument.css).
+   ========================================================================== */
+
+/* ---- the backdrop: drifting light whose tint follows the route ------------------------------------------ */
+@property --amb-c1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(109, 74, 255, 0.55);
+}
+@property --amb-c2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(47, 95, 239, 0.45);
+}
+@property --amb-c3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgba(162, 70, 230, 0.32);
+}
+.amb {
+  --amb-c1: rgba(109, 74, 255, 0.55);
+  --amb-c2: rgba(47, 95, 239, 0.45);
+  --amb-c3: rgba(162, 70, 230, 0.32);
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1300px 720px at 50% -14%, rgba(88, 64, 210, 0.2), transparent 70%),
+    linear-gradient(180deg, #0d0b1b 0%, #0a0913 46%, #08070f 100%);
+  transition:
+    --amb-c1 1.2s ease,
+    --amb-c2 1.2s ease,
+    --amb-c3 1.2s ease;
+}
+.amb[data-route="ledger"] {
+  --amb-c1: rgba(124, 82, 255, 0.55);
+  --amb-c2: rgba(190, 72, 214, 0.32);
+  --amb-c3: rgba(64, 92, 240, 0.34);
+}
+.amb[data-route="library"] {
+  --amb-c1: rgba(22, 160, 160, 0.42);
+  --amb-c2: rgba(70, 92, 240, 0.4);
+  --amb-c3: rgba(30, 190, 150, 0.24);
+}
+.amb[data-route="forward"] {
+  --amb-c1: rgba(30, 170, 110, 0.4);
+  --amb-c2: rgba(52, 110, 240, 0.38);
+  --amb-c3: rgba(110, 90, 255, 0.26);
+}
+.amb[data-route="speed"] {
+  --amb-c1: rgba(40, 120, 255, 0.55);
+  --amb-c2: rgba(0, 190, 255, 0.3);
+  --amb-c3: rgba(120, 80, 255, 0.3);
+}
+.amb[data-route="instruments"] {
+  --amb-c1: rgba(84, 110, 170, 0.45);
+  --amb-c2: rgba(70, 84, 200, 0.34);
+  --amb-c3: rgba(120, 130, 160, 0.22);
+}
+.amb-l {
+  position: absolute;
+  width: 64vmax;
+  height: 64vmax;
+  border-radius: 50%;
+  opacity: 0.42;
+  will-change: transform;
+}
+.amb-l1 {
+  top: -34vmax;
+  left: -18vmax;
+  background: radial-gradient(closest-side, var(--amb-c1), transparent 72%);
+  animation: amb-drift-1 58s ease-in-out infinite alternate;
+}
+.amb-l2 {
+  top: -22vmax;
+  right: -26vmax;
+  background: radial-gradient(closest-side, var(--amb-c2), transparent 72%);
+  animation: amb-drift-2 71s ease-in-out infinite alternate;
+}
+.amb-l3 {
+  bottom: -40vmax;
+  left: 18vw;
+  opacity: 0.34;
+  background: radial-gradient(closest-side, var(--amb-c3), transparent 72%);
+  animation: amb-drift-3 49s ease-in-out infinite alternate;
+}
+@keyframes amb-drift-1 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14vw, 9vh, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-5vw, 16vh, 0) scale(0.94);
+  }
+}
+@keyframes amb-drift-2 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(-16vw, 12vh, 0) scale(0.92);
+  }
+  100% {
+    transform: translate3d(-4vw, -6vh, 0) scale(1.1);
+  }
+}
+@keyframes amb-drift-3 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  50% {
+    transform: translate3d(-12vw, -10vh, 0) scale(1.1);
+  }
+  100% {
+    transform: translate3d(10vw, -4vh, 0) scale(1);
+  }
+}
+/* a faint dot field near the top: texture, never a pattern behind text */
+.amb-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(214, 206, 255, 0.11) 1px, transparent 1.3px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(1200px 640px at 50% 0%, #000, transparent 76%);
+  mask-image: radial-gradient(1200px 640px at 50% 0%, #000, transparent 76%);
+}
+/* the light that follows the pointer (moved by transform from Backdrop.tsx) */
+.amb-ptr {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 620px;
+  height: 620px;
+  margin: -310px 0 0 -310px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(124, 92, 255, 0.1), rgba(79, 140, 255, 0.04) 55%, transparent);
+  transform: translate3d(-4000px, -4000px, 0);
+  will-change: transform;
+}
+.grain {
+  opacity: 0.035;
+}
+
+/* ---- spotlight borders: cards and panels marked data-glow light up where the pointer is ------------------- */
+[data-glow] {
+  position: relative;
+}
+[data-glow]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    240px circle at var(--gx, -400px) var(--gy, -400px),
+    rgba(176, 152, 255, 0.85),
+    rgba(91, 147, 255, 0.35) 45%,
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity var(--t-med);
+  pointer-events: none;
+}
+[data-glow]:hover::before,
+[data-glow]:focus-visible::before {
+  opacity: 1;
+}
+.paper [data-glow]::before {
+  display: none;
+}
+
+/* ---- glass: panels float over the light ------------------------------------------------------------------- */
+.mod:not(.paper .mod) {
+  border-color: rgba(214, 206, 255, 0.12);
+  background: linear-gradient(180deg, rgba(36, 30, 64, 0.5), rgba(17, 15, 31, 0.58));
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 30px 70px -40px rgba(0, 0, 0, 0.9);
+}
+.mod-head {
+  border-bottom-color: rgba(214, 206, 255, 0.1);
+}
+.hh-console {
+  background: linear-gradient(180deg, rgba(40, 33, 72, 0.62), rgba(16, 14, 30, 0.72));
+  border-color: rgba(190, 172, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 40px 90px -36px rgba(30, 16, 80, 0.95),
+    0 0 0 1px rgba(124, 92, 255, 0.08);
+}
+.tbar {
+  background: rgba(13, 11, 26, 0.74);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  border-top-color: rgba(214, 206, 255, 0.1);
+}
+.strip {
+  background: rgba(11, 9, 22, 0.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45);
+  backdrop-filter: blur(18px) saturate(1.45);
+  border-bottom-color: rgba(214, 206, 255, 0.1);
+}
+.drawer,
+.pal,
+.kbsheet {
+  background: linear-gradient(180deg, rgba(30, 25, 54, 0.9), rgba(14, 12, 26, 0.94));
+  border-color: rgba(214, 206, 255, 0.14);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+.uipop {
+  background: rgba(22, 19, 40, 0.94);
+  border-color: rgba(214, 206, 255, 0.16);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+.drawer-scrim,
+.pal-scrim {
+  background: rgba(6, 4, 16, 0.5);
+}
+.drawer-foot,
+.drawer-keys {
+  background: rgba(8, 6, 18, 0.3);
+}
+.launch-editor {
+  background: rgba(6, 5, 14, 0.5);
+}
+.launch-editor:focus-within {
+  border-color: rgba(167, 142, 255, 0.6);
+  box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.16);
+}
+.launch-go {
+  background: var(--accent-grad);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 10px 26px -8px var(--glow);
+}
+.launch-go:hover:not(:disabled) {
+  background: var(--accent-grad);
+  filter: brightness(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 14px 34px -10px rgba(124, 92, 255, 0.8);
+}
+.launch-go:disabled {
+  opacity: 0.35;
+}
+.pop {
+  background: rgba(22, 19, 40, 0.97);
+}
+.chip-paper {
+  background: rgba(139, 108, 255, 0.12);
+  border-color: rgba(167, 142, 255, 0.4);
+  color: #dcd3ff;
+}
+
+/* ---- the app bar: a lit pill under the current page, a live dot that breathes ------------------------------ */
+.strip-link {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  transition:
+    color var(--t-fast),
+    background var(--t-fast);
+}
+.strip-link:hover:not(.on) {
+  background: rgba(214, 206, 255, 0.07);
+}
+.strip-ind {
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(109, 74, 255, 0.42), rgba(47, 95, 239, 0.32));
+  box-shadow:
+    inset 0 0 0 1px rgba(178, 160, 255, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 6px 22px -8px rgba(124, 92, 255, 0.8);
+}
+.strip-link.on {
+  color: #fff;
+}
+.cmdk {
+  background: rgba(236, 232, 255, 0.05);
+  border-color: rgba(214, 206, 255, 0.14);
+}
+.cmdk:hover {
+  border-color: rgba(167, 142, 255, 0.5);
+  background: rgba(139, 108, 255, 0.1);
+}
+.strip-status .strip-dot {
+  --dot: 43, 189, 126;
+  background: rgb(var(--dot));
+  box-shadow: 0 0 0 0 rgba(var(--dot), 0.5);
+  animation: amb-breathe 2.6s ease-out infinite;
+}
+.strip-status.warn .strip-dot {
+  --dot: 240, 173, 60;
+  background: rgb(var(--dot));
+}
+.strip-status.off .strip-dot {
+  --dot: 255, 95, 102;
+  background: rgb(var(--dot));
+}
+@keyframes amb-breathe {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--dot), 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(var(--dot), 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--dot), 0);
+  }
+}
+
+/* ---- stat chips: each glows in its own verdict colour ------------------------------------------------------ */
+.stat {
+  border-color: rgba(214, 206, 255, 0.13);
+  background: linear-gradient(180deg, rgba(236, 232, 255, 0.07), rgba(236, 232, 255, 0.025));
+}
+.stat-btn {
+  cursor: pointer;
+  transition:
+    transform var(--t-med) var(--ease-out),
+    border-color var(--t-fast),
+    box-shadow var(--t-med),
+    background var(--t-fast);
+}
+.stat-btn:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--tone, #8b6cff) 60%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone, #8b6cff) 16%, transparent),
+    color-mix(in srgb, var(--tone, #8b6cff) 5%, transparent)
+  );
+  box-shadow: 0 12px 30px -14px color-mix(in srgb, var(--tone, #8b6cff) 80%, transparent);
+}
+.stat-btn.on {
+  border-color: rgba(143, 176, 255, 0.6);
+  background: linear-gradient(180deg, rgba(110, 140, 255, 0.22), rgba(110, 140, 255, 0.08));
+}
+.stat-dot {
+  box-shadow: 0 0 10px 1px currentColor;
+}
+
+/* ---- action cards ------------------------------------------------------------------------------------------- */
+.ac {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 11px 14px 11px 11px;
+  border-radius: 16px;
+  border: 1px solid rgba(214, 206, 255, 0.14);
+  background: linear-gradient(180deg, rgba(40, 34, 70, 0.62), rgba(18, 16, 33, 0.7));
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 40px -26px rgba(0, 0, 0, 0.9);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--t-med) var(--ease-out),
+    translate 260ms var(--ease-out),
+    border-color var(--t-fast),
+    box-shadow var(--t-med),
+    background var(--t-fast);
+}
+.ac:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(167, 142, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 50px -24px rgba(70, 40, 200, 0.85);
+}
+.ac:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+.ac:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ac-ic {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(214, 206, 255, 0.16);
+  background: rgba(236, 232, 255, 0.06);
+  color: var(--text);
+}
+.ac-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.ac-accent .ac-ic {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--accent-grad);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 8px 22px -8px var(--glow);
+}
+.ac-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ac-t {
+  font: 650 15px/1.15 var(--sans);
+  color: var(--text);
+}
+.ac-s {
+  font: 450 12.5px/1.3 var(--sans);
+  color: var(--muted);
+}
+.ac-cost {
+  margin-left: 5px;
+  font-size: 8px;
+  vertical-align: 6px;
+  color: #b8a5ff;
+}
+.ac-go {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition:
+    transform var(--t-med) var(--ease-out),
+    color var(--t-fast),
+    background var(--t-fast);
+}
+.ac:hover:not(:disabled) .ac-go {
+  transform: translateX(3px);
+  color: #fff;
+  background: rgba(139, 108, 255, 0.3);
+}
+
+/* ---- home hero: the stage, the field behind it, the band where the histogram lands ------------------------- */
+.hh-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+}
+.hh-stage > .hh,
+.hh-stage > .lf-band {
+  position: relative;
+  z-index: 1;
+}
+.lf {
+  display: block;
+  pointer-events: none;
+}
+.hh-field {
+  position: absolute;
+  z-index: 0;
+  top: -40px;
+  left: 0;
+  width: 100%;
+  height: calc(100% + 40px);
+  /* dimmer behind the headline, full strength where the histogram lands */
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0.5) 45%, #000 72%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0.5) 45%, #000 72%);
+}
+.hh-title span {
+  background: linear-gradient(92deg, #d4c8ff 0%, #a993ff 45%, #86a9ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hh-acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 600px;
+  margin-top: 6px;
+}
+/* beside the console: the main action spans the row, the other two share the next */
+.hh-acts > .ac-accent {
+  grid-column: 1 / -1;
+}
+.hh-acts .ac-s {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the hero stacks: three across */
+@media (max-width: 1120px) {
+  .hh-acts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: none;
+  }
+  .hh-acts > .ac-accent {
+    grid-column: auto;
+  }
+}
+@media (max-width: 760px) {
+  .hh-acts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* the band: the caption on top, the plot below it (ControlField reads the plot's box) */
+.lf-band {
+  display: flex;
+  flex-direction: column;
+  height: 316px;
+  margin-top: 18px;
+  border-radius: 20px;
+  transition:
+    background var(--t-slow),
+    box-shadow var(--t-slow);
+}
+.lf-band.is-hist {
+  background: linear-gradient(180deg, rgba(20, 17, 38, 0.36), rgba(20, 17, 38, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(214, 206, 255, 0.07);
+}
+.lf-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 14px 4px;
+}
+.lf-plot {
+  flex: 1;
+  min-height: 0;
+  cursor: pointer;
+}
+.lf-k {
+  font: 650 11px/1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbbcff;
+}
+.lf-facts {
+  flex-basis: 100%;
+  font: 450 12.5px/1.4 var(--sans);
+  color: var(--text-2);
+}
+.lf-facts b {
+  font-weight: 650;
+}
+@media (max-width: 760px) {
+  .lf-band {
+    height: 400px;
+  }
+}
+
+/* ---- speed: Ultra-fast in the accent, standard serving in slate (visible on the dark ground and on paper) --- */
+:root {
+  --sp-ultra: #9b8cff;
+  --sp-std: #7d84a3;
+}
+
+/* ---- the field's caption on a phone: the trial switch takes the full row, labels truncate -------------- */
+@media (max-width: 760px) {
+  .lf-cap .useg {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+  }
+  .lf-cap .useg-opt {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .lf-cap .useg-lb {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ---- still: reduced motion (the OS setting or the palette's toggle) and print ------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .amb-l,
+  .strip-status .strip-dot {
+    animation: none;
+  }
+  .amb-ptr {
+    display: none;
+  }
+  .ac,
+  .stat-btn {
+    transition: none;
+  }
+  .ac:hover:not(:disabled),
+  .stat-btn:hover {
+    transform: none;
+  }
+}
+.motion-reduce .amb-l,
+.motion-reduce .strip-status .strip-dot {
+  animation: none;
+}
+.motion-reduce .amb-ptr {
+  display: none;
+}
+.motion-reduce .ac:hover:not(:disabled),
+.motion-reduce .stat-btn:hover {
+  transform: none;
+}
+@media print {
+  .amb,
+  .lf {
+    display: none !important;
+  }
+}

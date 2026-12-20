@@ -175,6 +175,7 @@ export function TrialPage() {
       idle={{
         above: (
           <HomeHero
+            runs={runs}
             totals={home?.totals ?? null}
             onWatch={watchRun ? () => openRecorded(watchRun.trial_id) : undefined}
             console={

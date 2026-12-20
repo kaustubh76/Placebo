@@ -6,17 +6,18 @@
 
 :root {
   color-scheme: dark;
-  --ink: #0d0c0b;
-  --ink-2: #151412;
-  --line: rgba(242, 237, 228, 0.09);
-  --line-soft: rgba(242, 237, 228, 0.055);
-  --text: #f2ede4;
-  --text-2: #cdc6b9;
-  --muted: #9d9588;
-  --faint: #857e72;
-  /* live progress only (the running rail, a scene's active state): a quiet steel, never neon */
-  --blue: #8fa3c7;
-  --blue-2: #c4cfe2;
+  /* the ground: a deep violet-black, lit from behind by the backdrop (ui/Backdrop.tsx) */
+  --ink: #0a0913;
+  --ink-2: #110f1c;
+  --line: rgba(226, 220, 255, 0.09);
+  --line-soft: rgba(226, 220, 255, 0.055);
+  --text: #f3f1fb;
+  --text-2: #cfcae2;
+  --muted: #a39ebd;
+  --faint: #918cab;
+  /* live progress (the running rail, a scene's active state): the accent blue */
+  --blue: #7ea6ff;
+  --blue-2: #c9d8ff;
   /* the paper every verdict is printed on, shared with dossier.css and the home exhibits */
   --paper: #f6f2ea;
   --paper-2: #efe9de;
@@ -30,7 +31,20 @@
   --ink-amber: #8f5a0f;
   --ink-red: #a8261f;
   --ink-slate: #4f5967;
-  --accent-italic: #e3d6bd;
+  --accent-italic: #cbbcff;
+  /* the control group's two colours: violet AI look-alikes, blue random-timing twins */
+  --violet: #9b7bff;
+  --azure: #5b93ff;
+  --accent: #8b6cff;
+  --accent-2: #4f8cff;
+  /* button fills use deeper stops so white labels stay above 5:1 */
+  --accent-grad: linear-gradient(135deg, #6d4aff 0%, #5546f6 50%, #2f5fef 100%);
+  --glow: rgba(124, 92, 255, 0.55);
+  /* verdicts on the dark ground, a step brighter than before; paper.css swaps them for inks */
+  --green: #2bbd7e;
+  --amber: #f0ad3c;
+  --red: #ff5f66;
+  --slate: #97a3bb;
 }
 
 body {
@@ -42,7 +56,7 @@ a {
 }
 
 ::selection {
-  background: rgba(242, 237, 228, 0.22);
+  background: rgba(139, 108, 255, 0.38);
 }
 
 button:focus-visible,
@@ -95,11 +109,11 @@ textarea:focus-visible,
 
 /* ---- the masthead */
 .strip {
-  background: linear-gradient(to bottom, rgba(13, 12, 11, 0.94) 40%, rgba(13, 12, 11, 0));
+  background: linear-gradient(to bottom, rgba(10, 9, 19, 0.94) 40%, rgba(10, 9, 19, 0));
 }
 @keyframes strip-settle-warm {
   to {
-    background-color: rgba(13, 12, 11, 0.86);
+    background-color: rgba(10, 9, 19, 0.86);
     backdrop-filter: blur(12px);
     box-shadow: 0 1px 0 var(--line-soft);
   }
@@ -212,7 +226,7 @@ textarea:focus-visible,
 
 /* ---- the launcher: warm smoked glass, an ivory button */
 .launch {
-  background: linear-gradient(180deg, rgba(30, 28, 25, 0.86), rgba(20, 19, 17, 0.9));
+  background: linear-gradient(180deg, rgba(26, 23, 42, 0.86), rgba(17, 15, 28, 0.9));
   box-shadow:
     0 30px 80px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(242, 237, 228, 0.05);
@@ -263,7 +277,7 @@ textarea:focus-visible,
   opacity: 0.22;
 }
 .pop {
-  background: rgba(24, 22, 20, 0.97);
+  background: rgba(21, 19, 34, 0.97);
 }
 
 /* ---- the launcher's claim chips: the post's number in a paper tone */

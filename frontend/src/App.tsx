@@ -14,6 +14,7 @@ import { SystemPage } from "./pages/SystemPage";
 import { TrialPage } from "./pages/TrialPage";
 import { Link, useRoute } from "./router";
 import { Button, LinkButton } from "./ui/Button";
+import { Backdrop } from "./ui/Backdrop";
 import { motionPref, onUi, openPalette, openShortcuts } from "./ui/bus";
 import { CommandPalette } from "./ui/CommandPalette";
 import { IconKeyboard, IconSearch } from "./ui/icons";
@@ -137,7 +138,7 @@ export function App() {
       >
         skip to the content
       </a>
-      <div className="spot" aria-hidden="true" />
+      <Backdrop route={routeKey.startsWith("trial:") ? "trial" : routeKey} />
       <div className="grain" aria-hidden="true" />
       <Shell />
       <main className="main" id="main" tabIndex={-1}>

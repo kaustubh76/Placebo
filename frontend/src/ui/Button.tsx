@@ -1,7 +1,7 @@
 // Buttons for every action: one component, four looks, three sizes. A `to` makes it a link that navigates
 // in-app (modified clicks open a new tab, as links should). `cost="model"` marks actions that spend
 // Fireworks model calls: they show a small marker, and the UI audit never clicks them.
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, PointerEvent, ReactNode, Ref } from "react";
 import { navigate } from "../router";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -52,6 +52,15 @@ function Inner({ icon, iconRight, kbd, loading, cost, children, iconOnly }: Comm
   );
 }
 
+/** The press ripple starts where the pointer landed; flipping a/b restarts the CSS animation. */
+function ripple(e: PointerEvent<HTMLElement>) {
+  const el = e.currentTarget;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty("--rx", `${e.clientX - r.left}px`);
+  el.style.setProperty("--ry", `${e.clientY - r.top}px`);
+  el.dataset.ripple = el.dataset.ripple === "a" ? "b" : "a";
+}
+
 function classes(p: Common) {
   return cx(
     "btn",
@@ -73,7 +82,7 @@ function tipOf(p: Common): string | undefined {
 export function Button(
   props: Common & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & { ref?: Ref<HTMLButtonElement> },
 ) {
-  const { variant, size, icon, iconRight, kbd, loading, cost, tip, iconOnly, label, pressed, className, children, type, ref, ...rest } =
+  const { variant, size, icon, iconRight, kbd, loading, cost, tip, iconOnly, label, pressed, className, children, type, ref, onPointerDown, ...rest } =
     props;
   const common = { variant, size, icon, iconRight, kbd, loading, cost, tip, iconOnly, label, pressed, className, children };
   return (
@@ -87,6 +96,10 @@ export function Button(
       aria-pressed={pressed === undefined ? undefined : pressed}
       aria-busy={loading || undefined}
       {...rest}
+      onPointerDown={(e) => {
+        ripple(e);
+        onPointerDown?.(e);
+      }}
     >
       <Inner {...common} />
     </button>
@@ -125,6 +138,7 @@ export function LinkButton(
       data-tip={tipOf(common)}
       aria-label={iconOnly ? label : props["aria-label"]}
       onClick={onClick}
+      onPointerDown={ripple}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
     >

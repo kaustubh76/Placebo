@@ -1,7 +1,7 @@
 // The page head every page shares: a compact title with live figures as clickable chips, the page's
 // actions as buttons, and a "?" for the explanation that used to be a paragraph. An optional toolbar row
 // (filters, search, sort) sticks under the app bar while the list scrolls.
-import type { ReactNode, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { navigate } from "../router";
 import { cx, Kbd } from "./Button";
 import { IconSearch, IconClose } from "./icons";
@@ -37,6 +37,8 @@ export function Stat({ s }: { s: StatChip }) {
         className={cx("stat", "stat-btn", s.active && "on")}
         aria-pressed={s.onClick ? !!s.active : undefined}
         data-tip={s.tip}
+        data-glow=""
+        style={s.tone ? ({ "--tone": s.tone } as CSSProperties) : undefined}
         onClick={() => (s.onClick ? s.onClick() : s.to && navigate(s.to))}
       >
         {inner}
