@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { VERDICT_META, copyText, fmtInt, fmtMs, verdictColor, verdictShort } from "../format";
+import { VERDICT_META, copyText, fmtDay, fmtInt, fmtMs, verdictColor, verdictShort } from "../format";
 import { toast, useTypewriter } from "../hooks";
 import { assumptionsOf } from "../flow";
 import { ClaimStrip, TrustChips, type ClaimCheckState } from "./ClaimPanels";
 import { cardBlob, postCaption, shareModel } from "./ShareCard";
+import { ShareMenu } from "./dossier/ShareMenu";
+import type { ShareAction } from "./dossier/ShareMenu";
 import { EASE_OUT } from "../motion";
 import { tidyProse, tokenizeProse } from "../prose";
 import type { TrialReport } from "../types";
@@ -20,12 +22,6 @@ function renderProse(tokens: ReturnType<typeof tokenizeProse>) {
       </b>
     ),
   );
-}
-
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
 const day = (s?: string | null) => (s ? s.slice(0, 10) : "");
@@ -90,7 +86,9 @@ export function VerdictHero({
   const meta = VERDICT_META[code];
   const color = verdictColor(code);
   const prose = useMemo(() => tidyProse(report.explanation ?? ""), [report.explanation]);
-  const typed = useTypewriter(prose, 15, !reduce && !skip);
+  // the explanation types itself only when the verdict has just arrived on this page; a permalink or
+  // a restored dossier is a document, and shows it whole
+  const typed = useTypewriter(prose, 15, handoff && !reduce && !skip);
   // once skipped (a click, or printing) the full text shows in the same render, not one effect later
   const shown = skip ? prose : typed;
   const tokens = useMemo(() => tokenizeProse(shown), [shown]);
@@ -105,6 +103,10 @@ export function VerdictHero({
   }, []);
   const st = report.stats;
   const fd = report.safety?.first_diff;
+  const protocol = v?.protocol ?? report.protocol?.version ?? null;
+  const marketLine = [report.data?.asset ?? report.input?.asset, report.data?.timeframe ?? report.input?.timeframe]
+    .filter(Boolean)
+    .join(" ");
   const short = meta?.short ?? verdictShort(code);
   const assumptions = assumptionsOf(report);
   const excerpt = useMemo(() => {
@@ -170,6 +172,14 @@ export function VerdictHero({
     toast("report json downloaded");
   }
 
+  const shareActions: ShareAction[] = [
+    ...(canShare ? [{ key: "native", label: "Share…", hint: "card and post text", run: nativeShare }] : []),
+    { key: "link", label: "Copy link", hint: "permalink", run: shareLink },
+    { key: "post", label: "Copy post text", hint: "claim, verdict, link, disclaimer", run: copyPost },
+    { key: "card", label: "Download card", hint: "1080×1350 png", run: downloadCard },
+    { key: "json", label: "Download report", hint: "json", run: downloadJson },
+  ];
+
   return (
     <section
       id="verdict"
@@ -178,45 +188,23 @@ export function VerdictHero({
       aria-label="Verdict"
     >
       <div className="hero-top">
-        <span className="micro">
-          trial {trialId}
-          {report.duration_ms ? ` · ${fmtMs(report.duration_ms)}` : ""}
+        <span className="dz-mast">
+          <span className="dz-mast-brand">placebo · trial dossier</span>
+          <span className="mono">{trialId}</span>
+          {report.created_at && <span>{fmtDay(report.created_at)}</span>}
+          {marketLine && <span>{marketLine}</span>}
+          {protocol != null && <span>protocol {protocol}</span>}
+          {report.duration_ms ? <span>{fmtMs(report.duration_ms)}</span> : null}
         </span>
-        <div className="hero-share">
+        <div className="hero-share dz-actions">
           {onReplay && (
-            <>
-              <button type="button" className="text-btn replay-btn" onClick={onReplay}>
-                <span aria-hidden="true">▶</span> replay the run
-              </button>
-              <i />
-            </>
+            <button type="button" className="dz-btn" onClick={onReplay}>
+              <span aria-hidden="true">▶</span> Replay
+            </button>
           )}
-          {canShare && (
-            <>
-              <button type="button" className="text-btn share-native" onClick={nativeShare}>
-                share
-              </button>
-              <i />
-            </>
-          )}
-          <button type="button" className="text-btn" onClick={shareLink}>
-            permalink
-          </button>
-          <i />
-          <button type="button" className="text-btn" onClick={copyPost} title="Copy a ready post: the claim, the verdict, the link and the disclaimer">
-            copy post
-          </button>
-          <i />
-          <button type="button" className="text-btn" onClick={downloadCard} title="Download a 1080×1350 card for a post or story">
-            card ↓
-          </button>
-          <i />
-          <button type="button" className="text-btn" onClick={downloadJson}>
-            json
-          </button>
-          <i />
-          <button type="button" className="text-btn" onClick={() => window.print()} title="Print the dossier, or save it as a PDF">
-            save pdf
+          <ShareMenu actions={shareActions} />
+          <button type="button" className="dz-btn" onClick={() => window.print()} title="Print the dossier, or save it as a PDF">
+            Save PDF
           </button>
         </div>
       </div>
@@ -292,14 +280,6 @@ export function VerdictHero({
           <TrustChips report={report} />
           {st ? (
             <>
-            <div className="hero-rank">
-              <span className="hero-rank-big">
-                {ordinal(st.placebo_rank)} <i>of {st.of}</i>
-              </span>
-              <span className="micro">
-                {v2 ? `among ${st.of - 1} AI look-alikes · beats ${Math.round(st.random_percentile * 100)}% of random timing` : `against ${st.of - 1} placebo siblings`}
-              </span>
-            </div>
             {assumptions.length > 0 && (
               <motion.div
                 className="hero-read"

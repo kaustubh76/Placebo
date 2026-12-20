@@ -13,7 +13,7 @@
   --text: var(--paper-ink);
   --text-2: var(--paper-ink-2);
   --muted: var(--paper-muted);
-  --faint: #736d63;
+  --faint: #69645a;
   --blue: #2f4a78;
   --blue-2: #2f4a78;
   --green: var(--ink-green);
@@ -188,7 +188,7 @@
 .paper .hx-axis {
   font-family: var(--sans);
 }
-.paper .lg-bar {
+.paper .hx-legend .lg-bar {
   background: #b8af9f;
 }
 .paper .lg-null {
