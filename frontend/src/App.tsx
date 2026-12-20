@@ -13,7 +13,7 @@ import { SpeedPage } from "./pages/SpeedPage";
 import { SystemPage } from "./pages/SystemPage";
 import { TrialPage } from "./pages/TrialPage";
 import { Link, useRoute } from "./router";
-import { Button } from "./ui/Button";
+import { Button, LinkButton } from "./ui/Button";
 import { motionPref, onUi, openPalette, openShortcuts } from "./ui/bus";
 import { CommandPalette } from "./ui/CommandPalette";
 import { IconKeyboard, IconSearch } from "./ui/icons";
@@ -95,21 +95,23 @@ export function App() {
     content = <SystemPage />;
   } else {
     content = (
-      <div className="chamber">
-        <div className="nf">
-          <span className="micro">404 · not on the record</span>
-          <h1 className="nf-title">
-            That page <em>does not exist.</em>
-          </h1>
-          <p className="nf-sub">The address is wrong, or the trial is no longer on the public record.</p>
-          <div className="nf-links">
-            <Link to="/" className="text-btn big">
-              put a strategy on trial →
-            </Link>
-            <Link to="/scoreboard" className="text-btn big">
-              read the ledger →
-            </Link>
-          </div>
+      <div className="page nf2" role="region" aria-labelledby="nf-title">
+        <span className="nf2-code">404 · NOT ON THE RECORD</span>
+        <h1 id="nf-title">That page does not exist.</h1>
+        <p>The address is wrong, or the trial is no longer on the public record. Search for it, or start somewhere known.</p>
+        <div className="nf2-actions">
+          <Button variant="primary" icon={<IconSearch />} kbd="⌘K" onClick={openPalette}>
+            Search the ledger
+          </Button>
+          <LinkButton to="/" variant="secondary">
+            Trial chamber
+          </LinkButton>
+          <LinkButton to="/scoreboard" variant="ghost">
+            Ledger
+          </LinkButton>
+          <LinkButton to="/library" variant="ghost">
+            Library
+          </LinkButton>
         </div>
       </div>
     );

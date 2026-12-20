@@ -1,7 +1,13 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { BOOT_LEDGER } from "../../api";
 import { fmtInt, verdictColor, verdictSentence } from "../../format";
 import { Link } from "../../router";
+import { Button, LinkButton } from "../../ui/Button";
+import { IconArrowRight, IconChevronDown, IconLayers, IconPlay } from "../../ui/icons";
+import { Stat } from "../../ui/PageBar";
+import { Tabs, tabPanelProps } from "../../ui/Segmented";
 import type { LedgerTotals, ShowcaseClaim, ShowcaseRun } from "../../types";
 import { claimedValue, metricLabel, pp } from "../ClaimPanels";
 import { DocketTicker } from "../DocketTicker";
@@ -97,56 +103,84 @@ function stepsFrom(runs: ShowcaseRun[]): Step[] {
   }));
 }
 
-/** "How a trial works", told with three stored trials — never an illustration. */
+/** "How a trial works", told with three stored trials — never an illustration. One exhibit at a time,
+ *  switched with tabs (or ← →), each with its own Replay and Open. */
 export function TrialSteps({ runs, onReplay }: { runs: ShowcaseRun[] | null; onReplay: (trialId: string) => void }) {
+  const [tab, setTab] = useState<string>("");
+  const reduce = useReducedMotion();
   if (runs === null) {
     return (
-      <section className="hm-sec hm-steps" aria-busy="true" aria-label="Three trials from the ledger">
+      <section className="hm-sec hm-deck" aria-busy="true" aria-label="Three trials from the ledger">
         <SecHead eyebrow="How a trial works" title="Three trials from the ledger" />
-        {[0, 1, 2].map((i) => (
-          <div key={i} className={`hm-step ${i % 2 ? "flip" : ""}`} aria-hidden="true">
-            <div className="hm-step-text">
+        <div className="deck mod deck-skel" aria-hidden="true">
+          <div className="sk deck-skel-tabs" />
+          <div className="deck-body">
+            <div className="deck-text">
               <span className="hm-skel-line w40" />
               <span className="hm-skel-line w80 tall" />
               <span className="hm-skel-line w90" />
-              <span className="hm-skel-line w70" />
             </div>
             <div className="plate-skel" />
           </div>
-        ))}
+        </div>
       </section>
     );
   }
   const steps = stepsFrom(runs);
   if (!steps.length) return null;
+  const i = Math.max(0, steps.findIndex((x) => x.key === tab));
+  const cur = steps[i];
+  const go = (d: number) => setTab(steps[(i + d + steps.length) % steps.length].key);
   return (
-    <section className="hm-sec hm-steps" aria-labelledby="hm-steps-title">
+    <section className="hm-sec hm-deck" aria-labelledby="hm-steps-title">
       <SecHead
         id="hm-steps-title"
         eyebrow="How a trial works"
         title="Three trials from the ledger"
-        lede="Real runs, stored with every number they were judged on. Replay any of them, sped up, or open its dossier."
+        lede="Real runs, stored with every number they were judged on."
       />
-      {steps.map((s, i) => (
-        <div key={s.key} className={`hm-step ${i % 2 ? "flip" : ""}`}>
-          <div className="hm-step-text">
-            <span className="hm-step-kicker">
-              <b>{String(i + 1).padStart(2, "0")}</b> {s.kicker}
-            </span>
-            <h3 className="hm-step-title">{s.title}</h3>
-            <div className="hm-step-body">{s.body}</div>
+      <div className="deck mod">
+        <div className="deck-top">
+          <Tabs
+            id="deck"
+            label="Exhibits"
+            value={cur.key}
+            onChange={setTab}
+            tabs={steps.map((x, k) => ({ value: x.key, label: `${String(k + 1).padStart(2, "0")} · ${x.kicker}` }))}
+          />
+          <div className="deck-nav">
+            <Button variant="ghost" size="sm" iconOnly icon={<IconChevronDown style={{ transform: "rotate(90deg)" }} />} label="Previous exhibit" onClick={() => go(-1)} />
+            <Button variant="ghost" size="sm" iconOnly icon={<IconChevronDown style={{ transform: "rotate(-90deg)" }} />} label="Next exhibit" onClick={() => go(1)} />
+          </div>
+        </div>
+        <div className="deck-body" {...tabPanelProps("deck", cur.key)}>
+          <div className="deck-text">
+            <h3 className="hm-step-title">{cur.title}</h3>
+            <div className="hm-step-body">{cur.body}</div>
             <div className="hm-step-actions">
-              <button type="button" className="hm-btn" onClick={() => onReplay(s.run.trial_id)}>
-                <span aria-hidden="true">▶</span> Replay the trial
-              </button>
-              <Link to={`/trial/${s.run.trial_id}`} className="hm-link">
-                Open the dossier <span aria-hidden="true">→</span>
-              </Link>
+              <Button variant="primary" icon={<IconPlay />} onClick={() => onReplay(cur.run.trial_id)} tip="A replay of the stored run, sped up: no model calls">
+                Replay this trial
+              </Button>
+              <LinkButton to={`/trial/${cur.run.trial_id}`} variant="secondary" iconRight={<IconArrowRight />}>
+                Open the dossier
+              </LinkButton>
             </div>
           </div>
-          <div className="hm-step-plate">{s.plate}</div>
+          <div className="deck-plate">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={cur.key}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, rotate: -0.4 }}
+                animate={{ opacity: 1, y: 0, rotate: 0 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                transition={{ duration: reduce ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {cur.plate}
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
-      ))}
+      </div>
     </section>
   );
 }
@@ -169,10 +203,12 @@ const noteOf = (n?: string | null) => (n ? n.replace(/^a reel:\s*/i, "").trim() 
 export function ClaimsTable({
   claims,
   cta,
+  onReplay,
 }: {
   claims: ShowcaseClaim[] | null;
   /** "Paste its rules…" (translation on) or "See one put on trial" (hosted) */
   cta: ReactNode;
+  onReplay: (trialId: string) => void;
 }) {
   if (claims !== null && claims.length === 0) return null;
   return (
@@ -192,13 +228,16 @@ export function ClaimsTable({
               <th scope="col">Tested on</th>
               <th scope="col">What the trial found</th>
               <th scope="col">Verdict</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {claims === null
               ? [0, 1, 2].map((i) => (
                   <tr key={i} className="claims-skel" aria-hidden="true">
-                    <td colSpan={4}>
+                    <td colSpan={5}>
                       <span className="hm-skel-line w70 ink" />
                     </td>
                   </tr>
@@ -226,6 +265,10 @@ export function ClaimsTable({
                       <span className="ct-verdict" style={{ ["--vcolor" as string]: verdictColor(c.verdict) }}>
                         {verdictSentence(c.verdict)}
                       </span>
+                    </td>
+                    <td className="ct-act">
+                      <Button size="sm" variant="ghost" iconOnly icon={<IconPlay />} label={`Replay the trial of ${c.name}`} onClick={() => onReplay(c.trial_id)} />
+                      <LinkButton to={`/trial/${c.trial_id}`} size="sm" variant="ghost" iconOnly icon={<IconArrowRight />} label={`Open the dossier of ${c.name}`} />
                     </td>
                   </tr>
                 ))}
@@ -271,31 +314,38 @@ export function LedgerSection({ totals, refreshKey }: { totals: LedgerTotals | n
         lede="Each public trial keeps its full report, an evidence fingerprint, and a recording you can replay."
       />
       {t && t.trials > 0 ? (
-        <dl className="ledger-totals">
+        <div className="hm-ledger-stats" role="group" aria-label="The ledger, by verdict">
           {cells.map(([code, n, label]) => (
-            <div key={code} style={code === "all" ? undefined : { ["--vcolor" as string]: verdictColor(code) }}>
-              <dd>{fmtInt(n)}</dd>
-              <dt>
-                {code !== "all" && <i aria-hidden="true" />}
-                {label}
-              </dt>
-            </div>
+            <Stat
+              key={code}
+              s={{
+                key: code,
+                label,
+                value: fmtInt(n),
+                tone: code === "all" ? undefined : verdictColor(code),
+                to:
+                  code === "all"
+                    ? "/scoreboard"
+                    : `/scoreboard?v=${code === "APPROVED" ? "approved" : code === "FAILED_SAFETY" ? "failed-safety" : code === "UNTRIALABLE" ? "untrialable" : "no-better"}`,
+                tip: "Open these trials in the ledger",
+              }}
+            />
           ))}
-        </dl>
+        </div>
       ) : (
         <p className="hm-empty">No public trials yet. The first one you file publicly opens the ledger.</p>
       )}
       <div className="hm-docket">
         <DocketTicker refreshKey={refreshKey} />
       </div>
-      <p className="hm-links">
-        <Link to="/scoreboard" className="hm-link">
-          Open the full ledger <span aria-hidden="true">→</span>
-        </Link>
-        <Link to="/library" className="hm-link">
-          Start from a pre-registered classic <span aria-hidden="true">→</span>
-        </Link>
-      </p>
+      <div className="hm-ledger-actions">
+        <LinkButton to="/scoreboard" variant="primary" iconRight={<IconArrowRight />}>
+          Open the full ledger
+        </LinkButton>
+        <LinkButton to="/library" variant="secondary" icon={<IconLayers />}>
+          Pre-registered classics
+        </LinkButton>
+      </div>
     </section>
   );
 }

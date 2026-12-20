@@ -6,8 +6,10 @@ import { HomeHero } from "../components/home/HomeHero";
 import { ClaimsTable, LedgerSection, TrialSteps } from "../components/home/HomeSections";
 import { SpeedBand } from "../components/speed/SpeedBand";
 import { LaunchRail } from "../components/LaunchRail";
-import { Reveal } from "../components/motion/Motion";
-import { Link, navigate, useRoute } from "../router";
+import { navigate, useRoute } from "../router";
+import { Button, LinkButton } from "../ui/Button";
+import { IconArrowRight, IconPlay } from "../ui/icons";
+import { InfoButton } from "../ui/Popover";
 import type { ClaimSpec, ExampleStrategy, HomeShowcase, VerdictCode } from "../types";
 import { ACTIVE_KEY, useTrialRunner } from "../useTrialRunner";
 
@@ -64,6 +66,9 @@ export function TrialPage() {
   }, []);
 
   const runs = home?.runs ?? null;
+  // "Watch a real trial": the stored run the home page's first exhibit uses (a replay, no model calls)
+  const watchRun =
+    runs?.find((r) => r.verdict === "NO_BETTER_THAN_PLACEBO" && r.exhibit) ?? runs?.find((r) => r.verdict === "APPROVED") ?? runs?.[0] ?? null;
 
   // A server that cannot translate offers strategy-language examples that run live, and opens the
   // recorded run of each Python / English example instead.
@@ -168,79 +173,104 @@ export function TrialPage() {
         </div>
       )}
       idle={{
-        above: <HomeHero />,
-        caption: <div className="rail-caption micro">eight gates · about a minute · one stamp</div>,
+        above: (
+          <HomeHero
+            totals={home?.totals ?? null}
+            onWatch={watchRun ? () => openRecorded(watchRun.trial_id) : undefined}
+            console={
+              <div className="hh-console mod">
+                <div className="mod-head">
+                  <span className="mod-k">New trial</span>
+                  <div className="mod-head-r">
+                    {translationOff && (
+                      <span className="chip-paper" data-tip="Python, Pine and plain English need Claude translation, which runs when you host PLACEBO yourself">
+                        Strategy language only
+                      </span>
+                    )}
+                    <InfoButton title="What you can put on trial" size="sm">
+                      <p>
+                        Paste a strategy as <b>Python</b>, <b>Pine Script</b>, <b>plain English</b> or the <b>strategy language</b>{" "}
+                        (JSON). It is translated into causal rules, checked against the original, then tested.
+                      </p>
+                      {translationOff && (
+                        <p>
+                          This hosted copy runs the strategy language only. Python, Pine and English need Claude translation,
+                          which runs when you host PLACEBO yourself; their examples open as recorded runs.
+                        </p>
+                      )}
+                      <p>
+                        Markets: BTC, ETH and SOL at 1h, 4h or 1d. Costs default to 10 bps fee + 5 bps slippage per side.
+                        Press <b>⌘ Enter</b> to run.
+                      </p>
+                    </InfoButton>
+                  </div>
+                </div>
+                <div className="idle-launch">
+                  <LaunchRail
+                    examples={liveExamples}
+                    busy={run.status === "submitting"}
+                    error={run.status === "idle" ? run.error : null}
+                    preselect={preselect}
+                    openClaimSignal={claimSignal}
+                    translationOff={translationOff}
+                    onSubmit={(spec) => {
+                      setLastSource(spec.source);
+                      setLastClaim(spec.claim ?? null);
+                      scrollTop();
+                      navigate("/", { replace: true, keepScroll: true });
+                      // an unedited strategy-language example keeps its registered look-alike choices
+                      const ex = liveExamples.find((e) => e.manifest && e.source === spec.source);
+                      void startLive(ex ? { ...spec, format: "dsl", manifest: ex.manifest } : spec);
+                    }}
+                  />
+                </div>
+                <div className="hh-console-foot">
+                  {translationOff && recorded.length > 0 && (
+                    <div className="hh-recorded" role="group" aria-label="Recorded runs">
+                      <span className="hh-recorded-k">Recorded runs</span>
+                      {recorded.map((ex) => (
+                        <Button
+                          key={ex.id}
+                          size="sm"
+                          variant="ghost"
+                          icon={<IconPlay />}
+                          tip={ex.description}
+                          onClick={() => openRecorded(ex.recorded_trial_id as string)}
+                        >
+                          {exampleHook(ex) ? `${exampleHook(ex)} · ` : ""}
+                          {ex.title}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="hh-console-links">
+                    {!translationOff ? (
+                      <Button size="sm" variant="secondary" onClick={askForClaim}>
+                        Put a post&rsquo;s claim on trial
+                      </Button>
+                    ) : (
+                      recordedClaim?.recorded_trial_id && (
+                        <Button size="sm" variant="secondary" icon={<IconPlay />} onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}>
+                          See a post&rsquo;s claim on trial
+                        </Button>
+                      )
+                    )}
+                    <LinkButton to="/library" size="sm" variant="ghost" iconRight={<IconArrowRight />}>
+                      Start from a classic
+                    </LinkButton>
+                  </div>
+                </div>
+              </div>
+            }
+          />
+        ),
+        caption: <div className="rail-caption micro">eight gates · about a minute · one stamp · hover a gate</div>,
         below: (
           <>
-            <div className="idle-gap" />
-            <Reveal delay={0.42} className="idle-launch">
-              <LaunchRail
-                examples={liveExamples}
-                busy={run.status === "submitting"}
-                error={run.status === "idle" ? run.error : null}
-                preselect={preselect}
-                openClaimSignal={claimSignal}
-                translationOff={translationOff}
-                onSubmit={(spec) => {
-                  setLastSource(spec.source);
-                  setLastClaim(spec.claim ?? null);
-                  scrollTop();
-                  navigate("/", { replace: true, keepScroll: true });
-                  // an unedited strategy-language example keeps its registered look-alike choices
-                  const ex = liveExamples.find((e) => e.manifest && e.source === spec.source);
-                  void startLive(ex ? { ...spec, format: "dsl", manifest: ex.manifest } : spec);
-                }}
-              />
-            </Reveal>
-            {translationOff && (
-              <div className="hm-hosted">
-                <p>
-                  This hosted copy runs trials written in the strategy language. Python, Pine Script and plain English
-                  need Claude translation, which runs when you host PLACEBO yourself.
-                </p>
-                {recorded.length > 0 && (
-                  <div className="hm-recorded" role="group" aria-label="Recorded runs">
-                    <span className="hm-recorded-label">Recorded runs</span>
-                    {recorded.map((ex) => (
-                      <button
-                        key={ex.id}
-                        type="button"
-                        className="hm-chip"
-                        title={ex.description}
-                        onClick={() => openRecorded(ex.recorded_trial_id as string)}
-                      >
-                        {exampleHook(ex) && <b>{exampleHook(ex)}</b>}
-                        {ex.title}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            <p className="hm-under">
-              {!translationOff ? (
-                <button type="button" className="hm-link" onClick={askForClaim}>
-                  Saw a backtest in a post? Put its claim on trial <span aria-hidden="true">→</span>
-                </button>
-              ) : (
-                recordedClaim?.recorded_trial_id && (
-                  <button
-                    type="button"
-                    className="hm-link"
-                    onClick={() => openRecorded(recordedClaim.recorded_trial_id as string)}
-                  >
-                    Saw a backtest in a post? See one put on trial <span aria-hidden="true">→</span>
-                  </button>
-                )
-              )}
-              <Link to="/library" className="hm-link">
-                No strategy at hand? Start from a classic <span aria-hidden="true">→</span>
-              </Link>
-            </p>
             {/* every figure below is read from stored trials (GET /api/showcase); nothing is illustrative */}
             <TrialSteps runs={runs} onReplay={openRecorded} />
             <SpeedBand />
-            <ClaimsTable claims={home ? home.claims : null} cta={claimCta} />
+            <ClaimsTable claims={home ? home.claims : null} cta={claimCta} onReplay={openRecorded} />
             <LedgerSection totals={home?.totals ?? null} refreshKey={refreshKey} />
           </>
         ),
