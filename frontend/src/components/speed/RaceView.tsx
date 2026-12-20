@@ -25,7 +25,17 @@ function Row({ c, now, scale, live }: { c: RaceCell; now: number; scale: number;
       <span className="sp-idx mono" aria-hidden="true">
         {String(c.i).padStart(2, "0")}
       </span>
-      <div className="sp-track" aria-hidden="true">
+      <div
+        className="sp-track"
+        aria-hidden="true"
+        data-tip={
+          end != null
+            ? c.ok
+              ? `Request ${c.i}\nfirst token ${fmtSec(c.firstAt)} s · answered ${fmtSec(end)} s\n${c.tokens} tokens${writeMs != null ? ` · written in ${Math.round(writeMs)} ms` : ""}`
+              : `Request ${c.i}\nno answer: ${c.why ?? "error"}`
+            : undefined
+        }
+      >
         <i className="sp-read" style={{ left: pct(start), width: pct(readTo - start) }} />
         {first != null && <i className="sp-write" style={{ left: pct(first), width: pct(writeTo - first) }} />}
         {c.ok === false && end != null && <i className="sp-fail" style={{ left: pct(end) }} />}
@@ -104,12 +114,16 @@ export function RaceView({
                 <Row key={c.i} c={c} now={now} scale={scale} live={live} />
               ))}
             </div>
-            {ls && (
-              <p className="sp-lane-foot mono">
-                {fmtTokS(ls.decode_median_tok_s)} tok/s writing · first token {fmtSec(ls.ttft_median_ms)} s ·{" "}
-                {ls.ok}/{ls.calls} answered
-              </p>
-            )}
+            <p className="sp-lane-foot mono">
+              {ls ? (
+                <>
+                  {fmtTokS(ls.decode_median_tok_s)} tok/s writing · first token {fmtSec(ls.ttft_median_ms)} s · {ls.ok}/{ls.calls}{" "}
+                  answered
+                </>
+              ) : (
+                " "
+              )}
+            </p>
           </section>
         );
       })}

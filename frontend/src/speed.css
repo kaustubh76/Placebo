@@ -1187,3 +1187,141 @@
 a.hm-btn {
   text-decoration: none;
 }
+
+/* ---- instrument panel: the speed page's modules */
+.sp.page .sp-console,
+.sp.page .sp-bench,
+.sp.page .sp-prodmod,
+.sp.page .sp-why {
+  margin-top: 18px;
+}
+.sp-console {
+  scroll-margin-top: calc(var(--bar-h) + 12px);
+}
+.sp-console-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--panel-line);
+}
+.sp-console-body {
+  padding: 4px 18px 18px;
+}
+.sp-console-body .sp-race-view {
+  margin-top: 8px;
+}
+.sp-budget-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--panel-line);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: default;
+}
+.sp-track {
+  cursor: default;
+}
+.sp-bench-in {
+  padding: 14px;
+}
+.sp-bench .sx {
+  box-shadow: none;
+  border-radius: 10px;
+}
+.sx-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  border-bottom: 1px solid var(--paper-line);
+}
+.sx-tabs .tabs {
+  border-bottom: 0;
+}
+.sx-panel {
+  padding-top: 4px;
+  outline: none;
+}
+.sx-tl-hit {
+  fill: transparent;
+}
+.sx-tl g:hover .sx-tl-read {
+  fill: rgba(27, 26, 23, 0.34);
+}
+.sx-tl g:hover .sx-tl-write {
+  fill: #a8261f;
+}
+.sx-dot {
+  cursor: default;
+}
+.sp-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding: 18px 20px;
+}
+.sp-why-text {
+  max-width: 70ch;
+}
+.sp-why-text p {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.sp.page .sp-prod {
+  max-width: none;
+}
+@media (max-width: 700px) {
+  .sp-console-bar {
+    flex-wrap: wrap;
+  }
+  .sp-console-bar .seg {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .sp-console-body {
+    padding: 4px 12px 14px;
+  }
+}
+
+.sp-race-sk {
+  height: 620px;
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .sp-race-sk {
+    height: 900px;
+  }
+}
+.sel-ph {
+  opacity: 0.6;
+  cursor: default;
+}
+.sp-lane-foot {
+  min-height: 1.5em;
+}
+.sp-text {
+  height: 1.45em;
+  min-height: 0;
+}
+.sp-axis {
+  min-height: 21px;
+}
+@media (max-width: 640px) {
+  .sp-console .mod-head-r .sel {
+    width: 196px;
+  }
+  .sp-console .mod-head-r .sel .sel-v {
+    flex: 1;
+    min-width: 0;
+  }
+}
