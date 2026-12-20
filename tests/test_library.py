@@ -13,6 +13,9 @@ TSMOM = next(c for c in REG["candidates"] if c["id"] == "tsmom28")
 def test_manifest_only_with_dsl_and_validated(monkeypatch, tmp_path):
     captured = {}
     monkeypatch.setattr(app_mod, "submit_trial", lambda spec: captured.setdefault("spec", spec) and "t-fake")
+    # translation must look available: on a machine without Claude (CI, a fresh clone) the API refuses
+    # Python before the manifest check this test is about. test_hosted.py covers that refusal.
+    monkeypatch.setattr(app_mod, "translation_available", lambda: True)
     # the API refuses assets whose market data is not cached; a placeholder keeps this test offline
     # and independent of data/klines (which is not in the repo)
     monkeypatch.setattr(app_mod.config, "KLINES_DIR", tmp_path)

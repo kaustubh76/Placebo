@@ -2,6 +2,7 @@
 
 **A control group for every AI trading strategy.**
 
+[![CI](https://github.com/kaustubh76/Placebo/actions/workflows/ci.yml/badge.svg)](https://github.com/kaustubh76/Placebo/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 · Built for the Fireworks Ultra-fast Buildathon · Protocol [v2.1](PROTOCOL.md)
 
@@ -422,11 +423,10 @@ layer adds:
 - the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict;
 - a hosted claim check counted only when it re-runs a strategy.
 
-The suite is hermetic: no API keys, no network, no cached klines (158 tests).
+The suite is hermetic: no API keys or Claude login, no network, no cached klines (158 tests).
 
-CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
-build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so
-no green CI run exists yet; the local runs above are the evidence. Before submitting,
+CI (`.github/workflows/ci.yml`) runs the test suite plus the frontend type-check and build on every
+push to main and every pull request, on a clean Ubuntu machine with no keys. Before submitting,
 `scripts/check_submission.sh` checks everything in one go: required files, a secret scan, tests, the
 frontend build, pushed state, CI status, the live site, repo visibility and the time left.
 
