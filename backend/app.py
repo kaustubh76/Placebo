@@ -143,6 +143,39 @@ class TrialRequest(BaseModel):
     claim: ClaimSpec | None = None
 
 
+class StrategyCheckRequest(BaseModel):
+    source: str
+
+
+@app.post("/api/strategies/validate")
+async def validate_strategy_source(req: StrategyCheckRequest):
+    """Checks a strategy-language document with the trial path's own validator: no trial, no model calls.
+
+    The rule builder calls it while a visitor tunes a rule, so "valid" on screen means the same thing it
+    means when the trial is filed."""
+    if len(req.source) > 20_000:
+        raise HTTPException(413, "a strategy is at most 20 kB")
+    from backend.dsl.compile import validate_strategy
+    try:
+        strat = json.loads(req.source)
+    except json.JSONDecodeError as exc:
+        return {"ok": False, "errors": [f"strategy JSON does not parse: {exc}"]}
+    if not isinstance(strat, dict):
+        return {"ok": False, "errors": ["a strategy is a JSON object"]}
+    errs = [str(e) for e in validate_strategy(strat)]
+    out = {"ok": not errs, "errors": errs[:8], "asset": strat.get("asset"), "timeframe": strat.get("timeframe")}
+    if errs:
+        return out
+    # a valid rule still needs free settings for its look-alikes: derive them exactly as a trial filed
+    # without a manifest will (pipeline.native_strategy), so "valid" here means it can be tried
+    from backend.dsl.manifest import auto_manifest
+    from backend.pipeline import _manifest_clean
+    manifest, merr = _manifest_clean(strat, auto_manifest(strat), [])
+    if manifest is None:
+        return {**out, "ok": False, "errors": [f"cannot build a placebo group: {merr}"]}
+    return {**out, "choices": len(manifest["choices"])}
+
+
 @app.post("/api/trials")
 async def create_trial(req: TrialRequest, request: Request):
     if req.format not in ("auto", "python", "pine", "english", "dsl"):

@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "markets": [
+    {
+      "value": "BTCUSDT",
+      "label": "BTC"
+    },
+    {
+      "value": "ETHUSDT",
+      "label": "ETH"
+    },
+    {
+      "value": "SOLUSDT",
+      "label": "SOL"
+    }
+  ],
+  "timeframes": [
+    "1h",
+    "4h",
+    "1d"
+  ],
+  "templates": [
+    {
+      "id": "cross",
+      "title": "Trend crossover",
+      "blurb": "Hold while a fast average sits above a slow one",
+      "params": [
+        {
+          "key": "ma",
+          "label": "Average",
+          "kind": "choice",
+          "default": "ema",
+          "options": [
+            {
+              "value": "ema",
+              "label": "EMA"
+            },
+            {
+              "value": "sma",
+              "label": "SMA"
+            }
+          ]
+        },
+        {
+          "key": "fast",
+          "label": "Fast average",
+          "kind": "int",
+          "min": 5,
+          "max": 100,
+          "step": 1,
+          "default": 20,
+          "unit": "bars"
+        },
+        {
+          "key": "slow",
+          "label": "Slow average",
+          "kind": "int",
+          "min": 20,
+          "max": 300,
+          "step": 5,
+          "default": 100,
+          "unit": "bars"
+        }
+      ],
+      "order": [
+        [
+          "fast",
+          "slow",
+          5
+        ]
+      ],
+      "features": [
+        {
+          "id": "f1",
+          "op": "$ma",
+          "src": "close",
+          "window": "$fast"
+        },
+        {
+          "id": "f2",
+          "op": "$ma",
+          "src": "close",
+          "window": "$slow"
+        }
+      ],
+      "entry": {
+        "cmp": ">",
+        "a": "f1",
+        "b": "f2"
+      },
+      "exit": {
+        "cmp": "<",
+        "a": "f1",
+        "b": "f2"
+      },
+      "say": {
+        "entry": "the {fast}-bar {ma} is above the {slow}-bar {ma}",
+        "exit": "it drops back below"
+      }
+    },
+    {
+      "id": "rsi",
+      "title": "RSI dip",
+      "blurb": "Buy an oversold RSI, sell the recovery",
+      "params": [
+        {
+          "key": "window",
+          "label": "RSI window",
+          "kind": "int",
+          "min": 2,
+          "max": 30,
+          "step": 1,
+          "default": 14,
+          "unit": "bars"
+        },
+        {
+          "key": "low",
+          "label": "Buy below",
+          "kind": "int",
+          "min": 5,
+          "max": 40,
+          "step": 1,
+          "default": 30
+        },
+        {
+          "key": "high",
+          "label": "Sell above",
+          "kind": "int",
+          "min": 50,
+          "max": 95,
+          "step": 1,
+          "default": 55
+        }
+      ],
+      "order": [],
+      "features": [
+        {
+          "id": "f1",
+          "op": "rsi",
+          "src": "close",
+          "window": "$window",
+          "method": "wilder"
+        }
+      ],
+      "entry": {
+        "cmp": "<",
+        "a": "f1",
+        "b": "$low"
+      },
+      "exit": {
+        "cmp": ">",
+        "a": "f1",
+        "b": "$high"
+      },
+      "say": {
+        "entry": "the {window}-bar RSI drops below {low}",
+        "exit": "it rises above {high}"
+      }
+    },
+    {
+      "id": "breakout",
+      "title": "Breakout",
+      "blurb": "Buy a new high, sell a new low",
+      "params": [
+        {
+          "key": "hi",
+          "label": "Breakout window",
+          "kind": "int",
+          "min": 10,
+          "max": 120,
+          "step": 1,
+          "default": 55,
+          "unit": "bars"
+        },
+        {
+          "key": "lo",
+          "label": "Exit window",
+          "kind": "int",
+          "min": 5,
+          "max": 60,
+          "step": 1,
+          "default": 20,
+          "unit": "bars"
+        }
+      ],
+      "order": [],
+      "features": [
+        {
+          "id": "f1",
+          "op": "donchian_high",
+          "window": "$hi"
+        },
+        {
+          "id": "f2",
+          "op": "donchian_low",
+          "window": "$lo"
+        }
+      ],
+      "entry": {
+        "cmp": ">",
+        "a": "close",
+        "b": "f1"
+      },
+      "exit": {
+        "cmp": "<",
+        "a": "close",
+        "b": "f2"
+      },
+      "say": {
+        "entry": "it closes above its {hi}-bar high",
+        "exit": "it closes below its {lo}-bar low"
+      }
+    },
+    {
+      "id": "momentum",
+      "title": "Momentum",
+      "blurb": "Hold while price is up over a lookback",
+      "params": [
+        {
+          "key": "window",
+          "label": "Lookback",
+          "kind": "int",
+          "min": 5,
+          "max": 120,
+          "step": 1,
+          "default": 28,
+          "unit": "bars"
+        },
+        {
+          "key": "threshold",
+          "label": "Enter above",
+          "kind": "num",
+          "min": 0.5,
+          "max": 10,
+          "step": 0.5,
+          "default": 1,
+          "unit": "%"
+        },
+        {
+          "key": "floor",
+          "label": "Exit below",
+          "kind": "num",
+          "min": -10,
+          "max": -0.5,
+          "step": 0.5,
+          "default": -1,
+          "unit": "%"
+        }
+      ],
+      "order": [],
+      "features": [
+        {
+          "id": "f1",
+          "op": "roc",
+          "src": "close",
+          "window": "$window"
+        }
+      ],
+      "entry": {
+        "cmp": ">",
+        "a": "f1",
+        "b": "$threshold"
+      },
+      "exit": {
+        "cmp": "<",
+        "a": "f1",
+        "b": "$floor"
+      },
+      "say": {
+        "entry": "its {window}-bar change is above {threshold}%",
+        "exit": "that change falls below {floor}%"
+      }
+    }
+  ],
+  "exits": [
+    {
+      "key": "stop_loss_pct",
+      "label": "Stop loss",
+      "min": 1,
+      "max": 30,
+      "step": 0.5,
+      "default": 5,
+      "unit": "%",
+      "say": "{a} {v}% stop loss"
+    },
+    {
+      "key": "take_profit_pct",
+      "label": "Take profit",
+      "min": 2,
+      "max": 100,
+      "step": 1,
+      "default": 15,
+      "unit": "%",
+      "say": "{a} {v}% take profit"
+    },
+    {
+      "key": "trailing_stop_pct",
+      "label": "Trailing stop",
+      "min": 1,
+      "max": 30,
+      "step": 0.5,
+      "default": 8,
+      "unit": "%",
+      "say": "{a} {v}% trailing stop"
+    },
+    {
+      "key": "max_hold_bars",
+      "label": "Time limit",
+      "min": 5,
+      "max": 500,
+      "step": 5,
+      "default": 50,
+      "unit": "bars",
+      "say": "{a} {v}-bar time limit"
+    }
+  ]
+}

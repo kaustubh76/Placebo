@@ -1,0 +1,352 @@
+/* ==========================================================================
+   PLACEBO — the rule builder (components/builder/RuleBuilder.tsx). Prefix rb-.
+   Template cards light up when chosen, sliders fill with the accent, the rule is said in one sentence, and a
+   chip shows the server validator's answer. Loaded after living.css.
+   ========================================================================== */
+
+.rb {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 2px 6px;
+}
+
+/* ---- templates */
+.rb-tpls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.rb-tpl {
+  --rb-ink: #a993ff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 10px 11px;
+  border-radius: 13px;
+  border: 1px solid rgba(214, 206, 255, 0.13);
+  background: rgba(236, 232, 255, 0.04);
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--t-med) var(--ease-out),
+    border-color var(--t-fast),
+    background var(--t-fast),
+    box-shadow var(--t-med);
+}
+.rb-tpl:hover {
+  transform: translateY(-1px);
+  border-color: rgba(167, 142, 255, 0.45);
+  background: rgba(139, 108, 255, 0.08);
+}
+.rb-tpl.on {
+  --rb-ink: #fff;
+  border-color: rgba(178, 160, 255, 0.7);
+  background: linear-gradient(160deg, rgba(109, 74, 255, 0.5), rgba(47, 95, 239, 0.28));
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 10px 26px -12px var(--glow);
+}
+.rb-glyph {
+  width: 48px;
+  height: 28px;
+  color: var(--muted);
+}
+.rb-tpl.on .rb-glyph {
+  color: rgba(255, 255, 255, 0.75);
+}
+.rb-tpl-t {
+  font: 650 13.5px/1.2 var(--sans);
+  color: var(--text);
+}
+.rb-tpl-s {
+  font: 450 11.5px/1.35 var(--sans);
+  color: var(--muted);
+}
+.rb-tpl.on .rb-tpl-s {
+  color: #ece7ff;
+}
+@media (max-width: 560px) {
+  .rb-tpls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- sliders and choices */
+.rb-params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 18px;
+  align-items: end;
+}
+.rb-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rb-sl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rb-sl.off {
+  opacity: 0.5;
+}
+.rb-sl-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rb-sl-k {
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rb-sl-v {
+  font-size: 13px;
+  color: var(--text);
+}
+.rb-sl input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.rb-sl input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c5cff 0%, #4f8cff var(--p, 50%), rgba(214, 206, 255, 0.15) var(--p, 50%));
+}
+.rb-sl input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(214, 206, 255, 0.15);
+}
+.rb-sl input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c5cff, #4f8cff);
+}
+.rb-sl input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #6d4aff;
+  box-shadow:
+    0 0 0 4px rgba(124, 92, 255, 0.22),
+    0 4px 10px rgba(0, 0, 0, 0.5);
+  transition: transform var(--t-fast);
+}
+.rb-sl input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #6d4aff;
+  box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.22);
+}
+.rb-sl input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+/* ---- market, timeframe, direction; extra exits */
+.rb-market {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rb-exits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.rb-exits > .rb-sl-k {
+  margin-right: 4px;
+}
+.rb-exit.on {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-basis: 100%;
+}
+.rb-exit.on .rb-sl {
+  flex: 1;
+  max-width: 320px;
+}
+
+/* ---- the rule, said */
+.rb-say {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(167, 142, 255, 0.24);
+  background: linear-gradient(180deg, rgba(124, 92, 255, 0.1), rgba(124, 92, 255, 0.04));
+  font: 500 14px/1.5 var(--sans);
+  color: var(--text);
+}
+
+/* ---- the foot: check, costs, document, public, run */
+.rb-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rb-run {
+  margin-left: auto;
+}
+.rb-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 206, 255, 0.2);
+  font: 600 12px/1 var(--sans);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.rb-check svg {
+  width: 14px;
+  height: 14px;
+}
+.rb-check .btn-spin {
+  width: 11px;
+  height: 11px;
+}
+.rb-check.ok {
+  color: #7deab0;
+  border-color: rgba(43, 189, 126, 0.45);
+  background: rgba(43, 189, 126, 0.12);
+}
+.rb-check.bad {
+  color: #ffb1b4;
+  border-color: rgba(255, 95, 102, 0.5);
+  background: rgba(255, 95, 102, 0.12);
+}
+.rb-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font: 500 13px/1 var(--sans);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.rb-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.rb-switch:has(input:focus-visible) {
+  box-shadow: 0 0 0 1.5px var(--text);
+}
+.rb-switch-ui {
+  position: relative;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(214, 206, 255, 0.2);
+  transition: background var(--t-fast);
+}
+.rb-switch-ui::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--t-med) var(--ease-out);
+}
+.rb-switch input:checked + .rb-switch-ui {
+  background: var(--accent-grad);
+}
+.rb-switch input:checked + .rb-switch-ui::after {
+  transform: translateX(14px);
+}
+.rb-errs {
+  margin: -4px 0 0;
+  padding: 0 0 0 18px;
+  font: 450 12.5px/1.5 var(--sans);
+  color: #ffb1b4;
+}
+.rb-err {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 95, 102, 0.45);
+  background: rgba(255, 95, 102, 0.1);
+  font: 500 13px/1.45 var(--sans);
+  color: #ffc9cb;
+}
+.rb-costs {
+  width: 270px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+
+/* ---- the document that runs */
+.rb-json {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rb-json-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rb-json-bar .rb-sl-k {
+  margin-right: auto;
+}
+.rb-json pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 206, 255, 0.12);
+  background: rgba(6, 5, 14, 0.62);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #d9d3f2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-tpl,
+  .rb-switch-ui::after {
+    transition: none;
+  }
+  .rb-tpl:hover {
+    transform: none;
+  }
+}
+.motion-reduce .rb-tpl:hover {
+  transform: none;
+}

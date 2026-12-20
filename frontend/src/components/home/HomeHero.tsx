@@ -117,8 +117,8 @@ export function HomeHero({
               ref={m1}
               tone="accent"
               icon={<IconSliders />}
-              title="Put a strategy on trial"
-              sub="Strategy-language rules, or a classic"
+              title="Build a strategy"
+              sub="Pick a rule, tune it, put it on trial"
               onClick={() => emitUi("focus-launcher")}
             />
             {onWatch && (
