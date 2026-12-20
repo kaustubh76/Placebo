@@ -92,7 +92,7 @@ export function Popover({
     <div
       ref={ref}
       id={id}
-      className={cx("pop", pos && "on", pos?.side, className)}
+      className={cx("uipop", pos && "on", pos?.side, className)}
       role={role}
       aria-label={role === "dialog" ? label : undefined}
       tabIndex={-1}
