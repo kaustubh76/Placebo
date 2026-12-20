@@ -89,9 +89,9 @@ export function SystemPage() {
                 <b className="mono">{health.sandbox_mode === "docker" ? "available" : (health.docker_reason ?? "—")}</b>
               </div>
               {health.sandbox_available === false && (
-                <div className="inst-kv">
+                <div className="inst-kv inst-kv-block">
                   <span>python trials</span>
-                  <b className="mono inst-warn">{health.sandbox_reason ?? "no sandbox on this platform"}</b>
+                  <p className="inst-warn">{health.sandbox_reason ?? "no sandbox on this platform"}</p>
                 </div>
               )}
               <p className="micro inst-note">

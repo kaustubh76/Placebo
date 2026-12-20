@@ -7993,3 +7993,139 @@ strong {
 .specimen-fmt {
   line-height: 12px;
 }
+
+/* ================================================================ chamber v18: the pages the redesign did not reach */
+
+/* 404: the same opening as every other page — a small kicker, a serif title with one italic accent,
+   a plain sentence, two ways on */
+.nf {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+  min-height: 52vh;
+  max-width: 760px;
+  padding: 48px 0;
+}
+.nf-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(44px, 6.4vw, 84px);
+  letter-spacing: -0.01em;
+  line-height: 0.98;
+  margin: 6px 0 0;
+}
+.nf-title em {
+  font-style: italic;
+  color: var(--accent-italic);
+}
+.nf-sub {
+  margin: 4px 0 0;
+  max-width: 46ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.nf-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-top: 10px;
+}
+
+/* forward: the position reads as a sentence ("flat since Oct 22"), not a mono label */
+.fwp-pos {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.fwp-since {
+  color: var(--muted);
+}
+.fwp-feed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fwp-feed i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.fwp-feed.good i {
+  background: var(--green);
+}
+.fwp-feed.bad i {
+  background: var(--red);
+}
+
+/* instruments: a long reason is a left-aligned sentence under its label, not a right-aligned mono
+   block in a narrow column */
+.inst-kv-block {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.inst-kv-block .inst-warn {
+  margin: 0;
+  max-width: 46ch;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  color: #f0b64a;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* the budget's cap is context, not a second figure */
+.inst-big i {
+  color: var(--muted);
+}
+
+/* ledger: a long strategy name wraps to a second line instead of ending in an ellipsis */
+.lrow-name b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+/* phone kickers: the library's two-clause kicker sits at the wrap threshold, where Geist's fallback
+   face needs a third line (and the title jumped 21px when the real font arrived). 10px at a tighter
+   tracking wraps to the same two lines in both faces. */
+@media (max-width: 640px) {
+  .ledger-head > div > .micro {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+}
+
+/* on paper, the re-judged lineage note is ink amber (the chamber's #f0b64a does not clear 4.5:1 on
+   #f6f2ea; --ink-amber does) */
+.paper .lineage-note.rejudged {
+  color: var(--ink-amber);
+}
+.paper .dr-result.warn .dr-out h3 {
+  color: var(--ink-amber);
+}
+.paper .dr-result.good .dr-out h3 {
+  color: var(--ink-green);
+}
+.paper .dr-result.bad .dr-out h3 {
+  color: var(--ink-red);
+}

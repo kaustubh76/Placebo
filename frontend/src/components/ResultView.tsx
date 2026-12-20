@@ -111,10 +111,14 @@ export function ResultView({
       : st
         ? `Ranked ${ordinal(st.placebo_rank)} of ${st.of} against its placebo siblings.`
         : undefined;
-  const eqLast = eq && eq.strategy.length ? eq.strategy.length - 1 : -1;
+  // read the series defensively: a malformed curve must not take down the whole dossier (the panel
+  // itself is guarded; this takeaway is computed outside that guard)
+  const eqSeries = eq && Array.isArray(eq.strategy) ? eq.strategy : null;
+  const eqBuy = eq && Array.isArray(eq.buy_hold) ? eq.buy_hold : null;
+  const eqLast = eqSeries && eqSeries.length ? eqSeries.length - 1 : -1;
   const equityTake =
-    eq && eqLast >= 0
-      ? `Over the whole history, net of costs: the strategy ${fmtSignedPct(eq.strategy[eqLast] - 1, 0)}, buy & hold ${fmtSignedPct(eq.buy_hold[eqLast] - 1, 0)}.`
+    eqSeries && eqBuy && eqLast >= 0 && eqBuy.length > eqLast
+      ? `Over the whole history, net of costs: the strategy ${fmtSignedPct(eqSeries[eqLast] - 1, 0)}, buy & hold ${fmtSignedPct(eqBuy[eqLast] - 1, 0)}.`
       : undefined;
   const costs = report.edge?.costs;
   const edgeTake = costs

@@ -112,6 +112,8 @@ Everything below the launcher comes from `GET /api/showcase` (backend/showcase.p
   post?".
 - **totals**: the public ledger's counts (`store.ledger_totals()`, the scoreboard's totals from
   one grouped query). The same counts reach the hero at first paint as `window.PLACEBO_LEDGER`.
+  The hosted note's recorded-run chips ship in the page as well (`window.PLACEBO_RECORDED`: id, title,
+  claim hook, never the source), so on a cold visit the row is complete at first paint.
 
 Replay plays a run's own recorded events; the mode line names the trial and the day it ran. Old
 `/?demo=<kind>` links wait on an opening state, then replay the real run of that verdict.

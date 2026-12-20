@@ -358,7 +358,7 @@ export function ScoreboardPage() {
                 </span>
               </span>
               <span className="lrow-name">
-                <b>{r.family || `${r.format} strategy`}</b>
+                <b title={r.family || `${r.format} strategy`}>{r.family || `${r.format} strategy`}</b>
                 <em className="mono">{r.id}</em>
               </span>
               <span className="mono">
