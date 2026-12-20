@@ -397,7 +397,7 @@ export function ResultView({
             {hasSpeed && (
               <section className="result-sec">
                 <div className="sec-head">
-                  <h3 className="micro">model speed · nexus ultra-fast vs claude</h3>
+                  <h3 className="micro">model speed · fireworks ultra-fast vs standard serving</h3>
                   <span className="micro">who produced the output, and how fast</span>
                 </div>
                 <Guard label="model speed">

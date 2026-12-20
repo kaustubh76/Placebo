@@ -633,6 +633,13 @@ export interface SpeedReport {
     wall_s: number | null;
     aggregate_tok_s: number | null;
     reroutes: number;
+    /** calls the router answered on another serving, inside this trial (newer reports) */
+    fallback?: {
+      calls: number;
+      served_models: string[];
+      ttft_median_ms: number | null;
+      per_stream_tok_s_median: number | null;
+    } | null;
   };
   comparison: {
     nexus_to_claude_tok_s_ratio: number | null;

@@ -4,6 +4,7 @@ import { Chamber } from "../components/Chamber";
 import { exampleHook } from "../components/ClaimPanels";
 import { HomeHero } from "../components/home/HomeHero";
 import { ClaimsTable, LedgerSection, TrialSteps } from "../components/home/HomeSections";
+import { SpeedBand } from "../components/speed/SpeedBand";
 import { LaunchRail } from "../components/LaunchRail";
 import { Reveal } from "../components/motion/Motion";
 import { Link, navigate, useRoute } from "../router";
@@ -238,6 +239,7 @@ export function TrialPage() {
             </p>
             {/* every figure below is read from stored trials (GET /api/showcase); nothing is illustrative */}
             <TrialSteps runs={runs} onReplay={openRecorded} />
+            <SpeedBand />
             <ClaimsTable claims={home ? home.claims : null} cta={claimCta} />
             <LedgerSection totals={home?.totals ?? null} refreshKey={refreshKey} />
           </>

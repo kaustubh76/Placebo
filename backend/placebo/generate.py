@@ -32,6 +32,16 @@ CallFn = Callable[..., Awaitable[ModelResult]]
 STRAGGLER_SHARE = 0.90
 STRAGGLER_GRACE_S = 3.0
 OnSibling = Callable[[dict, dict], Awaitable[bool] | bool]
+# progress after every finished request: {"done", "planned", "tokens", "in_flight"}
+OnProgress = Callable[[dict], Awaitable[None] | None]
+
+
+def _median_round(xs: list[float]) -> int | None:
+    if not xs:
+        return None
+    v = sorted(xs)
+    n = len(v)
+    return round(v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2.0)
 
 
 def _default_call(messages: list[dict], **kw) -> Awaitable[ModelResult]:
@@ -90,6 +100,7 @@ async def generate_siblings(
     phase: str = "placebo",
     log: list[dict] | None = None,
     max_output_tokens: int | None = None,
+    on_progress: OnProgress | None = None,
 ) -> dict:
     call_fn = call_fn or _default_call
     log = log if log is not None else []
@@ -98,7 +109,10 @@ async def generate_siblings(
         "near_dups": 0, "kept": 0, "reroutes": 0, "model_errors": 0,
         "source": "llm", "fallback_used": False, "manifest_sampled": 0,
         "siblings": [], "output_tokens": 0, "budget_stopped": False, "stragglers_cancelled": 0,
+        "planned": 0, "in_flight": 0,
     }
+    decode_rates: list[float] = []  # per-stream tokens/s of each answered call, for the live meter
+    first_tokens: list[float] = []
     seen: set[str] = set()
     sem = asyncio.Semaphore(max(1, concurrency or PLACEBO_CONCURRENCY))
     pending: list[asyncio.Task] = []
@@ -120,7 +134,11 @@ async def generate_siblings(
             if max_output_tokens is not None and stats["output_tokens"] >= max_output_tokens:
                 stats["budget_stopped"] = True
                 return index, (None, [], "per-trial token cap reached")
-            return index, await _one_with_retry(call_fn, candidate, manifest, index)
+            stats["in_flight"] += 1
+            try:
+                return index, await _one_with_retry(call_fn, candidate, manifest, index)
+            finally:
+                stats["in_flight"] -= 1
 
     async def process(obj: dict | None, logs: list[ModelResult], err: str | None) -> None:
         stats["requested"] += 1
@@ -130,6 +148,17 @@ async def generate_siblings(
             if not r.ok:
                 stats["model_errors"] += 1
             log.append(r.log_record(phase=phase))
+            if r.ok and r.ttft_ms is not None and r.total_ms > r.ttft_ms and r.output_tokens > 1:
+                decode_rates.append(r.output_tokens / ((r.total_ms - r.ttft_ms) / 1000.0))
+                first_tokens.append(r.ttft_ms)
+        if on_progress is not None:
+            res = on_progress({"done": stats["requested"], "planned": stats["planned"],
+                               "tokens": stats["output_tokens"], "in_flight": stats["in_flight"],
+                               # a median of a handful is noise (one burst reads as 100k tok/s): wait for 8
+                               "decode_tok_s": _median_round(decode_rates) if len(decode_rates) >= 8 else None,
+                               "ttft_ms": _median_round(first_tokens) if len(first_tokens) >= 8 else None})
+            if inspect.isawaitable(res):
+                await res
         if obj is None:
             stats["invalid_dropped"] += 1
             return
@@ -142,6 +171,7 @@ async def generate_siblings(
         pending.append(asyncio.create_task(judge(obj, h, stats["requested"])))
 
     async def run_wave(count: int, start_index: int) -> int:
+        stats["planned"] += count
         tasks = {asyncio.create_task(guarded(start_index + k)) for k in range(count)}
         done_n = 0
         deadline: float | None = None
@@ -203,4 +233,6 @@ async def generate_siblings(
             jobs.append(judge_sampled(obj, h, stats["requested"] + 1 + len(jobs)))
         if jobs:
             await asyncio.gather(*jobs)
+    stats["decode_tok_s"] = _median_round(decode_rates)
+    stats["ttft_ms"] = _median_round(first_tokens)
     return stats

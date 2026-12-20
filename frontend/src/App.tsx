@@ -9,6 +9,7 @@ import { ForwardPage } from "./pages/ForwardPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { ReportPage } from "./pages/ReportPage";
 import { ScoreboardPage } from "./pages/ScoreboardPage";
+import { SpeedPage } from "./pages/SpeedPage";
 import { SystemPage } from "./pages/SystemPage";
 import { TrialPage } from "./pages/TrialPage";
 import { Link, useRoute } from "./router";
@@ -74,6 +75,9 @@ export function App() {
   } else if (path.startsWith("/forward")) {
     routeKey = "forward";
     content = <ForwardPage />;
+  } else if (path.startsWith("/speed")) {
+    routeKey = "speed";
+    content = <SpeedPage />;
   } else if (path.startsWith("/system")) {
     routeKey = "instruments";
     content = <SystemPage />;

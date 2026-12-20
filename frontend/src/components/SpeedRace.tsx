@@ -1,83 +1,105 @@
-import { useRef } from "react";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
 import { fmtInt } from "../format";
+import { Link } from "../router";
+import type { SpeedInfo } from "../speedApi";
+import { fmtSec, fmtTokS, fmtX, getSpeed, shortModel } from "../speedApi";
 import type { TrialReport } from "../types";
-import { NumberTicker } from "./motion/Motion";
 
-const RACE_S = 1.8;
-
-/** The speed story in one motion: both models start writing the placebo group at once. When
- *  Nexus Ultra-fast finishes, Claude's lane has covered only its share of the same output. */
+/** The dossier's speed record: this trial's look-alikes as Ultra-fast wrote them, beside the same model on
+ *  standard serving as the pre-registered benchmark measured it (labelled as such), and any calls the
+ *  router answered on standard serving inside this very trial. */
 export function SpeedRace({ report }: { report: TrialReport }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-80px" });
-  const reduce = useReducedMotion();
-  const sp = report.speed;
-  if (!sp) return null;
-  const n = sp.nexus;
-  const c = sp.claude;
-  const cmp = sp.comparison;
-  const ratio = cmp.speedup_vs_claude ?? cmp.nexus_to_claude_tok_s_ratio;
-  const nexusS = n.wall_s;
-  const claudeS = cmp.claude_equivalent_s;
-  if (!ratio || !nexusS || !claudeS || !Number.isFinite(ratio)) return null;
-  const frac = Math.min(1, Math.max(0.004, nexusS / claudeS));
-  const go = inView || reduce;
-  const t = reduce ? { duration: 0 } : { duration: RACE_S, ease: "linear" as const, delay: 0.2 };
+  const [info, setInfo] = useState<SpeedInfo | null>(null);
+  useEffect(() => {
+    let gone = false;
+    getSpeed()
+      .then((d) => !gone && setInfo(d))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const n = report.speed?.nexus;
+  if (!n || !n.calls) return null;
+  const fb = n.fallback ?? null;
+  const mine = n.per_stream_tok_s_median;
+  const std = info?.benchmark?.lanes.standard;
+  const stdRate = std?.decode_median_tok_s ?? null;
+  const x = mine && stdRate ? mine / stdRate : null;
+  const max = Math.max(mine ?? 0, stdRate ?? 0, fb?.per_stream_tok_s_median ?? 0, 1);
+  const date = info?.benchmark?.meta.started_at
+    ? new Date(info.benchmark.meta.started_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+    : null;
 
   return (
-    <div className="race" ref={ref}>
-      <div className="race-head">
-        <span className="race-x">
-          <span className="race-x-live">
-            {go ? <NumberTicker value={ratio} digits={1} duration={RACE_S} delay={0.2} /> : "0.0"}
+    <div className="sr">
+      <div className="sr-head">
+        {x != null && (
+          <span className="sr-x">
+            {x.toFixed(1)}
+            <i>×</i>
           </span>
-          {/* on paper the race never runs: print shows where it ends */}
-          <span className="race-x-print" aria-hidden="true">
-            {ratio.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-          </span>
-          <i>×</i>
-        </span>
-        <p className="race-copy">
-          Nexus Ultra-fast wrote the placebo group — <b>{fmtInt(n.output_tokens)}</b> tokens over{" "}
-          <b>{fmtInt(n.calls)}</b> calls — in <b>{nexusS.toFixed(1)} s</b>. At Claude's{" "}
-          <b>{(c.tok_s ?? 0).toFixed(1)} tok/s</b> the same output takes about <b>{fmtInt(claudeS)} s</b>.
+        )}
+        <p className="sr-copy">
+          Fireworks Ultra-fast wrote this trial's look-alikes at a median <b>{fmtTokS(mine)} tokens a second</b> per
+          request: {fmtInt(n.calls)} calls and {fmtInt(n.output_tokens)} tokens
+          {n.wall_s ? (
+            <>
+              {" "}
+              in <b>{n.wall_s.toFixed(1)} s</b> for the whole look-alike step
+            </>
+          ) : null}
+          .
+          {stdRate != null && (
+            <>
+              {" "}
+              The same model on standard serving writes <b>{fmtTokS(stdRate)}</b> (the benchmark
+              {date ? `, ${date}` : ""}).
+            </>
+          )}
         </p>
       </div>
 
-      <div className="race-lanes">
-        <div className="race-lane nexus">
-          <span className="race-name micro">nexus ultra-fast</span>
-          <div className="race-track">
-            <motion.div
-              className="race-fill"
-              style={{ ["--race-end" as string]: "100%" }}
-              initial={{ width: 0 }}
-              animate={go ? { width: "100%" } : {}}
-              transition={t}
-            />
+      <div className="sr-lanes">
+        <div className="sr-lane ultra">
+          <span className="sr-name">Ultra-fast · this trial</span>
+          <div className="sr-track">
+            <i style={{ width: `${((mine ?? 0) / max) * 100}%` }} />
           </div>
-          <span className="race-val micro">{nexusS.toFixed(1)} s · done</span>
-        </div>
-        <div className="race-lane claude">
-          <span className="race-name micro">claude · same output</span>
-          <div className="race-track">
-            <motion.div
-              className="race-fill"
-              style={{ ["--race-end" as string]: `${frac * 100}%` }}
-              initial={{ width: 0 }}
-              animate={go ? { width: `${frac * 100}%` } : {}}
-              transition={t}
-            />
-          </div>
-          <span className="race-val micro">
-            ~{fmtInt(claudeS)} s · {(frac * 100).toFixed(1)}% when nexus finished
+          <span className="sr-val">
+            {fmtTokS(mine)} tok/s · first token {fmtSec(n.ttft_median_ms)} s
           </span>
         </div>
+        {fb?.per_stream_tok_s_median != null && (
+          <div className="sr-lane fallback">
+            <span className="sr-name">Standard · this trial</span>
+            <div className="sr-track">
+              <i style={{ width: `${(fb.per_stream_tok_s_median / max) * 100}%` }} />
+            </div>
+            <span className="sr-val">
+              {fmtTokS(fb.per_stream_tok_s_median)} tok/s · {fmtInt(fb.calls)} calls the router sent to{" "}
+              {fb.served_models.map(shortModel).join(", ")}
+            </span>
+          </div>
+        )}
+        {stdRate != null && (
+          <div className="sr-lane standard">
+            <span className="sr-name">Standard · benchmark</span>
+            <div className="sr-track">
+              <i style={{ width: `${(stdRate / max) * 100}%` }} />
+            </div>
+            <span className="sr-val">
+              {fmtTokS(stdRate)} tok/s · first token {fmtSec(std?.ttft_median_ms)} s · {std?.answered} calls
+            </span>
+          </div>
+        )}
       </div>
-      <p className="race-foot micro">
-        claude keeps the correctness-critical calls — the translation and the explanation · nexus carries the
-        volume
+      <p className="sr-foot">
+        Writing speed is a request's output tokens over the time after its first token.
+        {x != null ? ` ${fmtX(x)} is this trial's median against the benchmark's.` : ""}{" "}
+        <Link to="/speed" className="sr-link">
+          How it was measured, and a live race →
+        </Link>
       </p>
     </div>
   );

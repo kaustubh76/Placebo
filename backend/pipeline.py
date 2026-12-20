@@ -51,6 +51,7 @@ PHASES = [
 ]
 SQRT_A = math.sqrt(365.0)
 # CPU work (look-alike backtests, nulls, diagnostics) runs here so the event loop keeps streaming
+PROGRESS_HZ = 4.0  # placebo_progress events per second, at most (plus the final one)
 # Ultra-fast responses; numpy releases the GIL for most of it, so a few workers help.
 EVAL_POOL = ThreadPoolExecutor(max_workers=int(os.environ.get("PLACEBO_EVAL_WORKERS", "4")),
                                thread_name_prefix="placebo-eval")
@@ -531,11 +532,26 @@ async def execute_trial(
         return True
 
     async def _placebo():
+        # live pace for the chamber's meter: at most PROGRESS_HZ events a second, plus a final one
+        t_gen = time.perf_counter()
+        last_emit = [0.0]
+
+        async def on_progress(p: dict, final: bool = False) -> None:
+            now = time.perf_counter()
+            if not final and now - last_emit[0] < 1.0 / PROGRESS_HZ:
+                return
+            last_emit[0] = now
+            await emit("placebo_progress", {**p, "elapsed_ms": round((now - t_gen) * 1000), "final": final})
+
         stats = await generate_siblings(
             strategy, manifest, n=config.N_SIBLINGS, batch_size=config.BATCH_SIZE, seed=seed,
             call_fn=ultra_fn, on_sibling=on_sibling, extra_batches=config.MAX_EXTRA_BATCHES,
             min_distinct=config.MIN_DISTINCT_SIBLINGS, phase="placebo", log=log,
-            max_output_tokens=config.TRIAL_OUTPUT_TOKEN_CAP)
+            max_output_tokens=config.TRIAL_OUTPUT_TOKEN_CAP, on_progress=on_progress)
+        await on_progress({"done": stats["requested"], "planned": stats["planned"],
+                           "tokens": stats["output_tokens"], "in_flight": 0,
+                           "decode_tok_s": stats.get("decode_tok_s"), "ttft_ms": stats.get("ttft_ms")},
+                          final=True)
         report["placebo"] = {
             "requested": stats["requested"], "valid": stats["valid"],
             "invalid_dropped": stats["invalid_dropped"], "exact_dups": stats["exact_dups"],
@@ -803,6 +819,27 @@ def _median(xs: list[float]) -> float | None:
     return float(xs[n // 2]) if n % 2 else float((xs[n // 2 - 1] + xs[n // 2]) / 2.0)
 
 
+def _decode_tok_s(r: dict) -> float | None:
+    tt, tm, ot = r.get("ttft_ms"), r.get("total_ms"), r.get("output_tokens") or 0
+    if tt is None or not tm or tm <= tt or ot <= 0:
+        return None
+    return ot / ((tm - tt) / 1000.0)
+
+
+def _fallback_speed(rows: list[dict]) -> dict | None:
+    """Calls the router served on another model (same prompts, same trial): the in-trial control."""
+    if not rows:
+        return None
+    ttft = _median([float(r["ttft_ms"]) for r in rows if r.get("ttft_ms")])
+    dec = _median([d for d in (_decode_tok_s(r) for r in rows) if d is not None])
+    return {
+        "calls": len(rows),
+        "served_models": sorted({str(r.get("served_model")) for r in rows if r.get("served_model")}),
+        "ttft_median_ms": round(ttft, 1) if ttft is not None else None,
+        "per_stream_tok_s_median": round(dec, 1) if dec is not None else None,
+    }
+
+
 def _compute_speed(run_log: list[dict], timings: dict, ultra_phase: str = "placebo") -> dict:
     """Compare Claude's output rate with Nexus Ultra-fast's generation throughput."""
     claude = [r for r in run_log if r.get("role") == "claude" and r.get("status") == 200]
@@ -822,7 +859,11 @@ def _compute_speed(run_log: list[dict], timings: dict, ultra_phase: str = "place
     claude_ms = sum(d["total_ms"] for d in by_phase.values())
     claude_tok_s = round(claude_out / (claude_ms / 1000.0), 1) if claude_ms > 0 else None
 
-    ultra = [r for r in run_log if r.get("role") == "ultra" and r.get("status") == 200]
+    served = [r for r in run_log if r.get("role") == "ultra" and r.get("status") == 200]
+    # only calls Ultra-fast actually served count as Ultra-fast; any the router served elsewhere are
+    # reported apart, as an in-trial control on the same model
+    other = [r for r in served if r.get("served_model") and not config.is_ultra_served(r["served_model"])]
+    ultra = [r for r in served if r not in other]
     u_out = sum(int(r.get("output_tokens") or 0) for r in ultra)
     u_prompt = sum(int(r.get("prompt_tokens") or 0) for r in ultra)
     u_cached = sum(int(r.get("cached_tokens") or 0) for r in ultra)
@@ -853,7 +894,8 @@ def _compute_speed(run_log: list[dict], timings: dict, ultra_phase: str = "place
             "ttft_median_ms": round(_median(ttfts), 1) if _median(ttfts) is not None else None,
             "per_stream_tok_s_median": round(_median(decode_rates), 1) if _median(decode_rates) is not None else None,
             "wall_s": nexus_wall_s, "aggregate_tok_s": nexus_agg,
-            "reroutes": sum(int(r.get("reroutes") or 0) for r in ultra),
+            "reroutes": sum(int(r.get("reroutes") or 0) for r in served),
+            "fallback": _fallback_speed(other),
         },
         "comparison": {
             "nexus_to_claude_tok_s_ratio": ratio,
