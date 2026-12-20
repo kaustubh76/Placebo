@@ -93,6 +93,28 @@ Then, on every finished trial:
 | Paste a strategy | Strategy library | Strategy Doctor on the library |
 |---|---|---|
 | ![Trial page](docs/screenshots/trial.png) | ![Strategy library](docs/screenshots/library.png) | ![Doctor results](docs/screenshots/doctor.png) |
+| **The ledger, with a peek** | **⌘K: search anything** | **Speed: the live race** |
+| ![Ledger and peek drawer](docs/screenshots/ledger.png) | ![Command palette](docs/screenshots/palette.png) | ![Speed page](docs/screenshots/speed.png) |
+
+**The interface.** Every page works like an instrument panel:
+- **Control bars:** clickable figure chips, segmented filters, menus and search. Filters, sort and the open peek live in the URL.
+- **Peek drawers:** lists open a drawer with the stamp, the look-alike histogram, the gates and the setup, without leaving the page.
+- **Search:** **⌘K** (Ctrl K) covers every page, public trial and library result.
+- **Keyboard shortcuts:** **?** lists them all. They include:
+  - **j/k**, **space**, **enter**, **p** and **c** in lists;
+  - **g** plus a letter to jump to a page.
+- **Replays:** a transport with pause, 1×/2×/4× and skip.
+- **Charts:**
+  - click a histogram bar to list the look-alikes in it;
+  - the equity curve has toggles, zoom to holdout, and ← → scrubbing.
+- **Actions that spend model calls** are marked ◆.
+
+`scripts/ui_audit.mjs` checks every page at 1440, 1024, 768, 390 and 320 px. It looks for:
+- overflow and overlapping controls;
+- accessible names, tap targets, contrast and focus rings;
+- layout shift;
+- dead or freezing buttons (it never clicks a ◆ action);
+- the palette, sheet and drawer flows.
 
 > **Disclaimer:** PLACEBO tests strategies. It does not recommend trades. Past performance does not
 > predict future results. Forward trials are paper only.
@@ -320,14 +342,14 @@ backend/
   stats/              rank, DSR, PBO (CSCV), random-timing arm (exact vectorised), edge diagnostics, sizing bootstrap
   placebo/            sibling generation, canonical dedupe, manifest sampling
 data/                 fetch_klines.py, loader.py, klines/ (parquet, gitignored)
-frontend/             React + TypeScript UI (trial page, live histogram, report, scoreboard)
+frontend/             React + TypeScript UI; src/ui/ is the control kit (buttons, segmented, tabs, popovers, drawer, ⌘K palette, shortcuts)
 trials/corpus/        27 public strategies + provenance.csv
 trials/library/       registry.json (pre-registered classic strategies) + results.json (every result)
 eval/                 gates.py (G1–G4), run_corpus.py, run_library.py, rejudge_v21.py, robustness.py, results.md
 tests/                pytest unit suite (offline, no API calls)
 docs/                 PLACEBO_Spec.md (design spec), screenshots/
 bench/                speed-benchmark.json (every call of the pre-registered speed benchmark)
-scripts/              check_submission.sh (one-command pre-submission check), speed_benchmark.py
+scripts/              check_submission.sh (one-command pre-submission check), speed_benchmark.py, ui_audit.mjs (every page, five widths)
 .github/workflows/    ci.yml (tests + frontend type-check and build on every push)
 ```
 
@@ -379,6 +401,7 @@ scripts/              check_submission.sh (one-command pre-submission check), sp
 
 ```bash
 .venv/bin/python -m pytest -q tests/
+node scripts/ui_audit.mjs http://127.0.0.1:8000     # the interface, every page at five widths (needs Chrome)
 ```
 
 Covers DSL schema + causality, manifest paths/sampling, next-open fills and costs, time-travel
@@ -399,7 +422,7 @@ layer adds:
 - the claim check reproducing a mocked end-to-end trial, refusing changed data and never moving a verdict;
 - a hosted claim check counted only when it re-runs a strategy.
 
-The suite is hermetic: no API keys, no network, no cached klines (157 tests).
+The suite is hermetic: no API keys, no network, no cached klines (158 tests).
 
 CI (`.github/workflows/ci.yml`) is configured to run the test suite plus the frontend type-check and
 build on every push. As of 19 Dec 2026 GitHub has not started its jobs (an account billing block), so
