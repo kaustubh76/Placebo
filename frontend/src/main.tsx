@@ -14,6 +14,7 @@ import "./instrument.css";
 import "./living.css";
 import "./builder.css";
 import "./lists.css";
+import "./chamber.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -7,6 +7,7 @@ import { GATE_TARGET, gateFinding, outcomesFor, runOrder } from "../flow";
 import { BASE_TITLE, useArrivedWhileHidden, useDocumentTitle, useNow } from "../hooks";
 import { EASE_OUT } from "../motion";
 import { useDirector } from "../useDirector";
+import { ChamberField } from "./ChamberField";
 import type { TrialRunner } from "../useTrialRunner";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FlowRail } from "./FlowRail";
@@ -185,7 +186,7 @@ export function Chamber({
 }) {
   const { run } = runner;
   const reduce = useReducedMotion();
-  const director = useDirector(run);
+  const director = useDirector(run, runner.transport);
   const [peek, setPeek] = useState<PhaseName | null>(null);
   const [hovered, setHovered] = useState<PhaseName | null>(null);
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
@@ -262,6 +263,7 @@ export function Chamber({
 
   return (
     <LayoutGroup>
+      {mode === "session" && <ChamberField run={run} shown={director.shown} />}
       <div className={`chamber mode-${mode}`}>
         <AnimatePresence mode="popLayout" initial={false}>
           {mode === "idle" && idle && (
