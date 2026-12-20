@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Shell } from "./components/Shell";
 import { Toaster } from "./components/Toaster";
@@ -13,6 +13,12 @@ import { SpeedPage } from "./pages/SpeedPage";
 import { SystemPage } from "./pages/SystemPage";
 import { TrialPage } from "./pages/TrialPage";
 import { Link, useRoute } from "./router";
+import { Button } from "./ui/Button";
+import { motionPref, onUi, openPalette, openShortcuts } from "./ui/bus";
+import { CommandPalette } from "./ui/CommandPalette";
+import { IconKeyboard, IconSearch } from "./ui/icons";
+import { ShortcutSheet, useGlobalShortcuts } from "./ui/shortcuts";
+import { TipLayer } from "./ui/TipLayer";
 
 const DISCLAIMER =
   "PLACEBO tests strategies. It does not recommend trades. Past performance does not predict future results.";
@@ -29,7 +35,13 @@ function trialIdFrom(path: string): string {
 export function App() {
   useFocusIntoView();
   const { path } = useRoute();
-  const reduce = useReducedMotion();
+  useGlobalShortcuts();
+  const [motionMode, setMotionMode] = useState(motionPref);
+  useEffect(() => {
+    document.documentElement.classList.toggle("motion-reduce", motionMode === "reduce");
+    return onUi("motion", (v) => setMotionMode(v === "reduce" ? "reduce" : "auto"));
+  }, [motionMode]);
+  const reduce = useReducedMotion() || motionMode === "reduce";
   const [announce, setAnnounce] = useState("");
   // the title of the page being left: never announced as if it were the new one
   const staleTitle = useRef("");
@@ -111,6 +123,7 @@ export function App() {
   useDocumentTitle(routeKey === "404" ? `Page not found — ${BASE_TITLE}` : null);
 
   return (
+    <MotionConfig reducedMotion={motionMode === "reduce" ? "always" : "user"}>
     <div className="app">
       <a
         href="#main"
@@ -163,11 +176,23 @@ export function App() {
       </main>
       <footer className="foot">
         <span className="micro">{DISCLAIMER}</span>
+        <span className="foot-actions">
+          <Button variant="quiet" size="sm" icon={<IconSearch />} onClick={openPalette}>
+            Search
+          </Button>
+          <Button variant="quiet" size="sm" icon={<IconKeyboard />} onClick={openShortcuts}>
+            Keyboard shortcuts
+          </Button>
+        </span>
       </footer>
       <Toaster />
+      <TipLayer />
+      <CommandPalette />
+      <ShortcutSheet />
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announce}
       </div>
     </div>
+    </MotionConfig>
   );
 }

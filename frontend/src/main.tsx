@@ -9,6 +9,8 @@ import "./paper.css";
 import "./home.css";
 import "./dossier.css";
 import "./speed.css";
+import "./ui.css";
+import "./instrument.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
